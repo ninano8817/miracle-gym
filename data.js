@@ -80,6 +80,8 @@ export const EXERCISES = [
     g: ['이두', ['팔꿈치를 옆구리에 고정', '감아올려 1초 조이기', '2~3초 동안 내리기'], ['몸을 젖히는 반동', '팔꿈치가 앞으로 나감'], '해머 컬'] },
   { name: '해머 컬', en: 'hammer curl', alias: '해머', part: '팔', type: 'dumbbell', gym: true, reps: '10-12', img: 'Hammer_Curls',
     g: ['이두 · 전완', ['손바닥이 마주보게 잡기', '팔꿈치 고정 후 올리기', '천천히 내리기'], ['반동', '손목 꺾임'], '덤벨 컬'] },
+  { name: 'EZ바 컬 (W바)', en: 'ez bar curl w bar curl', alias: 'W바 컬 w바 더블유바 이지바 컬 EZ바컬 이지바컬 이두', part: '팔', type: 'barbell', bar: 7, gym: true, co: true, reps: '8-12', img: 'EZ-Bar_Curl',
+    g: ['이두근 · 전완', ['W자로 굽은 바의 바깥쪽 굴곡을 어깨너비로 잡기', '팔꿈치를 옆구리에 고정한 채 바를 가슴 높이까지 말아 올리기', '2~3초 동안 팔이 거의 펴질 때까지 천천히 내리기'], ['허리를 젖혀 반동', '팔꿈치가 앞으로 나감', '내릴 때 툭 떨어뜨림'], '덤벨 컬'] },
   { name: '바벨 컬', en: 'barbell curl', alias: '바벨컬', part: '팔', type: 'barbell', gym: true, reps: '8-12', img: 'Barbell_Curl',
     g: ['이두', ['어깨너비 언더그립', '팔꿈치 고정하고 감아올리기', '천천히 내리기'], ['허리 반동', '팔꿈치 이동'], '덤벨 컬'] },
   { name: '덤벨 오버헤드 익스텐션', en: 'overhead triceps extension', alias: '오버헤드 삼두', part: '팔', type: 'dumbbell', gym: true, reps: '10-12', img: 'Standing_Dumbbell_Triceps_Extension',
