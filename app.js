@@ -141,7 +141,7 @@ function coachLog(n) {
     const d = addDays(today(), -i), day = getDay(d), h = getHealth(d), t = sumMeals(day), L = [];
     if (h.weight != null) L.push(`체중 ${r1(h.weight)}`); if (h.fat != null) L.push(`체지방 ${r1(h.fat)}%`); if (h.steps != null) L.push(`걸음 ${h.steps}`); if (h.active != null) L.push(`활동 ${r0(h.active)}kcal`);
     if ((day.meals || []).length) L.push(`식단 ${r0(t.k)}kcal P${r0(t.p)} C${r0(t.c)} F${r0(t.f)} (${day.meals.map(m => m.n).join(', ')})`);
-    (day.ex || []).forEach(e => { const info = exInfo(e.name), ss = setsDone(e); if (ss.length) L.push(`${e.name} ${ss.map(x => fmtSet(info.type, x)).join(' / ')}`); });
+    (day.ex || []).forEach(e => { const info = exInfo(e.name), ss = setsDone(e); if (ss.length) L.push(`${e.name}${e.neg ? '(네거티브)' : ''} ${ss.map(x => fmtSet(info.type, x)).join(' / ')}`); });
     (day.cardio || []).forEach(c => L.push(`${c.type} ${c.min ? c.min + '분' : ''}${c.km ? ' ' + c.km + 'km' : ''}`));
     out.push(`${d}(${DOW[parseD(d).getDay()]}) ` + (L.length ? L.join(' | ') : '기록 없음'));
   }
@@ -183,7 +183,7 @@ function sessions() {
   return out.sort((a, b) => a.date < b.date ? 1 : -1);
 }
 function lastSession(name, before) {
-  for (const s of sessions()) { if (s.date >= before) continue; const e = s.ex.find(x => x.name === name); if (e) { const sets = setsDone(e); if (sets.length) return { date: s.date, sets, old: s.old }; } }
+  for (const s of sessions()) { if (s.date >= before) continue; const e = s.ex.find(x => x.name === name && !x.neg && !x.wu); if (e) { const sets = setsDone(e); if (sets.length) return { date: s.date, sets, old: s.old }; } }
   return null;
 }
 function repRange(name) { const m = String(exInfo(name).reps || '8-12').match(/(\d+)\D+(\d+)/); return m ? [+m[1], +m[2]] : [8, 12]; }
@@ -398,6 +398,22 @@ function warmups(name, w) {
   const min = t === 'barbell' ? barOf(info) : 0;
   return [{ wu: true, w: Math.max(min, rnd(w * 0.4)), r: 12 }, { wu: true, w: Math.max(min, rnd(w * 0.6)), r: 8 }];
 }
+// 네거티브(내리는 구간 강조) 방법: 종목 성격별 안내
+function negHow(name, info) {
+  const t = info.type, n = name;
+  if (/풀업|친업/.test(n)) return ['네거티브 풀업', '의자를 딛고 턱이 바 위에 온 자세에서 시작 → 4~5초 동안 천천히 내려오기', '5회 × 2세트 · 보조 없이(또는 보조를 줄여서)'];
+  if (/딥스/.test(n)) return ['네거티브 딥스', '팔을 편 위 자세에서 4초 동안 내려가고, 발로 딛고 다시 위로', '5~6회 × 2세트'];
+  if (/푸쉬업/.test(n)) return ['네거티브 푸쉬업', '4초 동안 가슴을 바닥 가까이 내리고, 무릎을 대고 올라오기', '6~8회 × 2세트'];
+  if (/레그컬|레그 익스텐션|레그프레스|시티드 레그/.test(n)) return ['두 다리로 올리고 한 다리로 내리기', '평소 무게의 60~70%로 양다리로 올린 뒤 한 다리로 3초 동안 내리기', '한쪽당 6~8회 × 2세트'];
+  if (t === 'machine' || t === 'cable' || t === 'assist') return ['두 손으로 당기고 한 손으로 내리기', '양손으로 당긴 뒤 한 손으로 3~4초 동안 천천히 돌려보내기 (어려우면 양손 4초)', '한쪽당 6~8회 × 2세트'];
+  if (t === 'barbell' || t === 'smith') return ['4초 템포 (무거운 네거티브 금지)', '보조자·안전바 없이 들 수 없는 무게로 내리지 마세요. 평소 무게의 80%로 4초 동안 내리기', '6~8회 × 2~3세트'];
+  if (t === 'dumbbell') return ['4초 템포', '평소 무게의 80%로 4초 동안 내리고 1초에 올리기', '8~10회 × 2세트'];
+  return ['4초 템포', '내리는 구간을 4초 동안 천천히', '8~10회 × 2세트'];
+}
+function vNegTip(name, info) {
+  const [h, how, dose] = negHow(name, info);
+  return `<div class="wutip negtip sm"><b>${h}</b><span>${how}</span><span class="muted">${dose} · 근육통이 3일 넘게 가면 1세트로 줄이기</span></div>`;
+}
 function vWarmTip(name, sg, info) {
   const W = warmups(name, sg.w), fw = x => x.w == null ? '' : info.type === 'barbell' ? (x.w <= barOf(info) ? `빈 바(${x.w}kg) ` : `${fmtW(info.type, x.w, barOf(info))} `) : `${fmtW(info.type, x.w, barOf(info))} `;
   const body = sg.w == null ? '본 세트 무게의 40%로 12회 → 60%로 8회' : W.map(x => `${fw(x)}× ${x.r}회`).join(' → ');
@@ -444,13 +460,13 @@ function exCard(e, i, d) {
       <button class="chk ${s.done ? 'on' : ''}" data-act="setDone" data-v="${i}:${j}" aria-label="${j + 1}세트 완료">${ic('check', 18, 3)}</button></div>${s.done && s.rir == null && T.input && !s.wu ? `<div class="rirrow"><span class="sm muted">몇 회 더 할 수 있었나요?</span>${[0, 1, 2, 3].map(n => `<button class="chipbtn sm" data-act="rir" data-v="${i}:${j}:${n}">${n === 3 ? '3+' : n}</button>`).join('')}</div>` : ''}`;
   }).join('');
   return `<div class="card excard" data-ex="${i}">
-    <div class="between"><div class="row g6 grow"><button class="grip" aria-label="${esc(e.name)} 순서 옮기기 (끌기)">${ic('grip', 20, 2.4)}</button><div class="col"><b class="lg">${e.wu ? '<span class="wubadge">워밍업</span>' : ''}${esc(e.name)}</b><span class="muted sm">${T.label} · ${T.hint}${info.type === 'barbell' ? ` (${bar}kg)` : ''} · 휴식 ${fmtRest(restOf(e.name))}</span></div></div>
+    <div class="between"><div class="row g6 grow"><button class="grip" aria-label="${esc(e.name)} 순서 옮기기 (끌기)">${ic('grip', 20, 2.4)}</button><div class="col"><b class="lg">${e.wu ? '<span class="wubadge">워밍업</span>' : ''}${e.neg ? '<span class="wubadge neg">네거티브</span>' : ''}${esc(e.name)}</b><span class="muted sm">${T.label} · ${T.hint}${info.type === 'barbell' ? ` (${bar}kg)` : ''} · 휴식 ${fmtRest(restOf(e.name))}</span></div></div>
       <div class="row g4"><span class="pill">${doneN} / ${workN}</span><button class="iconbtn sm round acc" data-act="guide" data-v="${esc(e.name)}" aria-label="${esc(e.name)} 자세 보기">${ic('info', 18)}</button></div></div>
-    ${e.wu ? vWarmTip(e.name, sg, info) : ''}
+    ${e.wu ? vWarmTip(e.name, sg, info) : ''}${e.neg ? vNegTip(e.name, info) : ''}
     <div class="sethead"><span>세트</span><span>지난번</span><span>${T.input || ''}${T.input ? ' kg' : ''}</span><span>${info.type === 'time' ? '초' : '회'}</span><span></span></div>
     ${rows}
-    <div class="between"><span class="sm ${sg.up && !e.wu ? 'acc b' : 'muted'}">${e.wu ? '가볍게 근육과 관절을 깨우는 세트' : esc(sg.text)}</span>
-      <div class="row g4"><button class="iconbtn sm" data-act="setDel" data-v="${i}" aria-label="세트 빼기">${ic('minus', 16, 2.4)}</button><button class="iconbtn sm" data-act="setAdd" data-v="${i}" aria-label="세트 추가">${ic('plus', 16, 2.4)}</button><button class="iconbtn sm" data-act="exDel" data-v="${i}" aria-label="종목 삭제">${ic('trash', 16)}</button></div></div>
+    <div class="between"><span class="col g2"><span class="sm ${sg.up && !e.wu ? 'acc b' : 'muted'}">${e.wu ? '가볍게 근육과 관절을 깨우는 세트' : e.neg ? '네거티브 세트 · 무게 추천과 \'지난번\' 계산에서 빠져요' : esc(sg.text)}</span>${e.wu || e.neg || !T.input && info.type === 'time' ? '' : '<span class="sm muted tempo">템포: 내리기 2~3초 · 올리기 1초</span>'}</span>
+      <div class="row g4">${e.wu ? '' : `<button class="chipbtn sm ${e.neg ? 'on neg' : ''}" data-act="negToggle" data-v="${i}" aria-pressed="${!!e.neg}">네거티브</button>`}<button class="iconbtn sm" data-act="setDel" data-v="${i}" aria-label="세트 빼기">${ic('minus', 16, 2.4)}</button><button class="iconbtn sm" data-act="setAdd" data-v="${i}" aria-label="세트 추가">${ic('plus', 16, 2.4)}</button><button class="iconbtn sm" data-act="exDel" data-v="${i}" aria-label="종목 삭제">${ic('trash', 16)}</button></div></div>
   </div>`;
 }
 
@@ -905,7 +921,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v51 (12/3 12월 1주 식단표)</div>
+    <div class="muted sm">앱 버전 v52 (12/5 네거티브 · 템포)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
@@ -972,6 +988,7 @@ document.addEventListener('click', async ev => {
       if (x.smm == null && x.fm == null) { toast('골격근량이나 체지방량을 넣어 주세요'); break; }
       const L = ibList().filter(y => y.d !== d); L.push(x); setDoc('inbody', { list: L }); S.ibForm = false; render(); toast('인바디 기록을 저장했어요'); break; }
     case 'ibDel': { setDoc('inbody', { list: ibList().filter(y => y.d !== v) }); render(); toast('삭제했어요'); break; }
+    case 'negToggle': mutateDay(S.sel, d => { const e = d.ex[+v]; if (e.neg) delete e.neg; else e.neg = true; }); break;
     case 'wMetric': S.wMetric = v; S.wSel = null; render(); break;
     case 'wPt': S.wSel = S.wSel === +v ? null : +v; S._keepScroll = true; render(); break;
     case 'sessPause': sessUpdate((t, now) => { if (t.pa) { t.pt = (t.pt || 0) + (now - t.pa); t.pa = null; } else t.pa = now; }); break;
