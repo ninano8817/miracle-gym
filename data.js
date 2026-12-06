@@ -50,6 +50,8 @@ export const EXERCISES = [
     g: ['후면 어깨', ['상체를 숙이고 등은 곧게', '팔꿈치를 살짝 굽혀 옆으로 날개 펴듯 들기', '천천히 내리기'], ['견갑골을 세게 모음', '상체가 들림'], '리버스 펙 덱 플라이'] },
   { name: '리버스 펙 덱 플라이', en: 'reverse pec deck rear delt fly', alias: '리버스펙덱 리어델트', part: '어깨', type: 'machine', gym: true, reps: '12-15', img: 'Reverse_Machine_Flyes',
     g: ['후면 어깨 · 상부 등', ['가슴을 패드에 대고 앉기', '팔을 크게 원을 그리며 뒤로 벌리기', '몸통과 일직선에서 멈추고 천천히 돌아오기'], ['어깨 으쓱', '가슴이 패드에서 떨어짐'], '벤트오버 레터럴 레이즈'] },
+  { name: '원암 케이블 리어 델트 플라이', en: 'single arm cable rear delt fly reverse fly one arm', alias: '한팔 케이블 리어델트 원암 리어델트 케이블 리버스 플라이 어깨 후면 후면삼각근', part: '어깨', type: 'cable', gym: false, co: true, reps: '12-15', img: 'Cable_Rear_Delt_Fly',
+    g: ['후면 삼각근 (한쪽씩)', ['케이블을 어깨 높이에 걸고 반대편 손으로 손잡이 잡기 (오른팔이면 왼쪽 도르래)', '팔꿈치를 살짝 굽힌 채 고정, 몸은 정면 유지', '어깨 높이로 팔을 옆·뒤로 크게 벌리며 1초 멈추기', '2~3초 동안 천천히 되돌리기'], ['상체를 돌려 반동', '어깨 으쓱', '팔꿈치를 굽혀 당기기(로우가 됨)'], '리버스 펙 덱 플라이'] },
   { name: '프론트 레이즈', en: 'front raise', alias: '프레', part: '어깨', type: 'dumbbell', gym: true, reps: '10-15', img: 'Front_Dumbbell_Raise',
     g: ['전면 어깨', ['덤벨을 허벅지 앞에', '어깨 높이까지 앞으로 들기', '천천히 내리기'], ['허리 젖힘', '너무 높이 들기'], '덤벨 숄더프레스'] },
   { name: '덤벨 슈러그', en: 'dumbbell shrug', alias: '슈러그 승모', part: '어깨', type: 'dumbbell', gym: true, reps: '12-15', img: 'Dumbbell_Shrug',
