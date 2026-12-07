@@ -143,6 +143,7 @@ function coachLog(n) {
     if ((day.meals || []).length) L.push(`식단 ${r0(t.k)}kcal P${r0(t.p)} C${r0(t.c)} F${r0(t.f)} (${day.meals.map(m => m.n).join(', ')})`);
     (day.ex || []).forEach(e => { const info = exInfo(e.name), ss = setsDone(e); if (ss.length) L.push(`${e.name}${e.neg ? '(네거티브)' : ''} ${ss.map(x => fmtSet(info.type, x)).join(' / ')}`); });
     (day.cardio || []).forEach(c => L.push(`${c.type} ${c.min ? c.min + '분' : ''}${c.km ? ' ' + c.km + 'km' : ''}`));
+    if (day.rest) L.push('휴식일');
     out.push(`${d}(${DOW[parseD(d).getDay()]}) ` + (L.length ? L.join(' | ') : '기록 없음'));
   }
   const ib = ibList().filter(x => x.d >= addDays(today(), -n + 1)); ib.forEach(x => out.push(`인바디 ${x.d}: 체중 ${x.w ?? '-'} · 골격근량 ${x.smm ?? '-'} · 체지방량 ${x.fm ?? '-'}`));
@@ -220,6 +221,7 @@ const ICON = {
   play: '<path d="M7 4.5v15l12-7.5z"/>', pause: '<path d="M8 5v14M16 5v14"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   gym: '<path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   food: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M9 7.5c0-1.5 1-2 1-3.5M14 7.5c0-1.5 1-2 1-3.5"/>',
   chart: '<path d="M5 20V11M12 20V5M19 20v-6M3 20h18"/>',
   gear: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
@@ -382,9 +384,22 @@ function vSplit(d) {
     <span class="sm">${next.name} ${next.sub}</span>
     <span class="muted sm">${splitList(next, d).map(n => `${n} ${setsFor(next, n)}`).join(' · ')} <b class="acc">· 본 운동 ${splitList(next, d).reduce((a, n) => a + setsFor(next, n), 0)}세트</b></span>
     <button class="btn pri" data-act="loadSplit" data-v="${next.id}">${next.name} 루틴 불러오기</button>
-    <div class="row g6 sm"><span class="muted">다른 날로:</span>${SPLITS.filter(x => x !== next).map(x => `<button class="chipbtn" data-act="loadSplit" data-v="${x.id}">${x.name}</button>`).join('')}</div>
+    <div class="row g6 sm wrap"><span class="muted">다른 날로:</span>${SPLITS.filter(x => x !== next).map(x => `<button class="chipbtn" data-act="loadSplit" data-v="${x.id}">${x.name}</button>`).join('')}<button class="chipbtn rest" data-act="restOn">${ic('moon', 14, 2.2)} 오늘은 휴식</button></div>
   </div>`;
 }
+// 휴식일: 운동 루틴 대신 회복 안내. 이번 주 휴식 횟수와 다음 운동 차례를 함께 보여 줌
+const restWeek = d => { const ws = weekStart(d); let n = 0; for (let i = 0; i < 7; i++) { const dd = addDays(ws, i); if (dd <= d && getDay(dd).rest) n++; } return n; };
+function vRest(d) {
+  const { next } = splitState(d), h = getHealth(d), n = restWeek(d);
+  return `<div class="card col restcard">
+    <div class="between"><b>${ic('moon', 18, 2.2)} 오늘은 휴식일</b><span class="muted sm">이번 주 휴식 ${n}일</span></div>
+    <span class="sm">쉬는 동안 근육이 회복되며 자랍니다. 다음 운동은 <b>${next.name}</b> 차례 그대로입니다.</span>
+    <ul class="sm restlist"><li>걷기로 ${st8k(h)} 채우기 (가벼운 산책은 회복에 도움)</li><li>단백질 목표는 운동한 날과 같게</li><li>잠 7시간 이상 · 휴식일엔 탄수화물을 조금 줄여도 됩니다</li></ul>
+    ${n >= 3 ? '<span class="sm warnt">이번 주 휴식이 3일째입니다. 피로가 계속되면 컨디션을 점검해 보세요.</span>' : ''}
+    <button class="btn sm" data-act="restOff">휴식 취소하고 운동하기</button>
+  </div>`;
+}
+const st8k = h => h && h.steps != null ? `8,000보 (지금 ${Number(h.steps).toLocaleString()}보)` : '8,000보';
 // 오늘 할 복근: 마지막으로 한 복근 종목의 반대 (기록 없으면 첫 번째)
 function nextAb(before) { let lastD = '', lastN = null; for (const se of sessions()) { if (se.old || se.date >= before) continue; for (const e of se.ex) if (ABS.includes(e.name) && setsDone(e).length && se.date > lastD) { lastD = se.date; lastN = e.name; } } return lastN ? ABS[(ABS.indexOf(lastN) + 1) % ABS.length] : ABS[0]; }
 function splitList(sp, d) { return sp.ex.concat([nextAb(d)]); }
@@ -422,7 +437,7 @@ function vWarmTip(name, sg, info) {
 function loadSplit(id) {
   const sp = SPLITS.find(x => x.id === id); if (!sp) return;
   const day = getDay(S.sel), have = new Set((day.ex || []).filter(e => !e.wu).map(e => e.name)), add = splitList(sp, S.sel).filter(n => !have.has(n));
-  mutateDay(S.sel, d => add.forEach(name => { const sg = suggest(name, S.sel), n = setsFor(sp, name); d.ex.push({ name, sets: [...Array(n)].map(() => ({ w: sg.w, r: null })) }); }));
+  mutateDay(S.sel, d => { delete d.rest; add.forEach(name => { const sg = suggest(name, S.sel), n = setsFor(sp, name); d.ex.push({ name, sets: [...Array(n)].map(() => ({ w: sg.w, r: null })) }); }); });
   render(); toast(`${sp.name} 루틴 ${add.length}종목 불러옴`);
 }
 /* ---------- 운동 ---------- */
@@ -432,8 +447,8 @@ function vGym() {
   return `<div class="page">
   <header class="hdr"><div><div class="muted sm">${fmtDate(d)} · ${dayN(d)}</div><h1>${ss ? `${({ run: '운동 중', paused: '일시정지', done: '운동 완료' })[ss.state]} <span class="tnum" id="elapsed" data-start="${ss.start}" data-pt="${ss.pt}" data-state="${ss.state}">${fmtDur(ss.sec)}</span>` : '운동'}</h1></div>${dateBar()}</header>
   ${ss && ss.state === 'done' && d === today() ? `<div class="row g6 sm"><span class="muted">운동을 마쳤습니다.</span><button class="chipbtn" data-act="sessResume">이어서 하기</button></div>` : ''}
-  ${ex.some(e => !e.wu) ? '' : vSplit(d)}
-  ${ex.some(e => !e.wu) ? '' : `<div class="card col"><b>직접 고르려면</b><span class="muted sm">이번 주 부족한 부위: ${(() => { const p = weekParts(weekStart(d)); return MAIN_PARTS.slice().sort((a, b) => p[a] - p[b])[0]; })()}</span></div>`}
+  ${ex.some(e => !e.wu) ? '' : day.rest ? vRest(d) : vSplit(d)}
+  ${ex.some(e => !e.wu) || day.rest ? '' : `<div class="card col"><b>직접 고르려면</b><span class="muted sm">이번 주 부족한 부위: ${(() => { const p = weekParts(weekStart(d)); return MAIN_PARTS.slice().sort((a, b) => p[a] - p[b])[0]; })()}</span></div>`}
   ${ex.map((e, i) => exCard(e, i, d)).join('')}
   <div class="grid2 g6"><button class="dashed" data-act="openSearch" data-v="wu">${ic('search', 18, 2.2)} 워밍업 추가</button><button class="dashed" data-act="openSearch">${ic('search', 18, 2.2)} 종목 추가</button></div>
   ${ex.some(e => !e.wu) ? `<div class="row g6 sm wrap"><span class="muted">루틴에서 빠진 종목 더하기:</span>${SPLITS.map(x => `<button class="chipbtn" data-act="loadSplit" data-v="${x.id}">${x.name}</button>`).join('')}</div>` : ''}
@@ -921,7 +936,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v55 (12/6)</div>
+    <div class="muted sm">앱 버전 v56 (12/8)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
@@ -980,6 +995,8 @@ document.addEventListener('click', async ev => {
     case 'cartRecent': { const m = recentFoods().find(x => x.n === v); if (m) addCart(m); break; }
     case 'preset': addCart(PRESETS[+v]); break;
     case 'loadSplit': loadSplit(v); break;
+    case 'restOn': mutateDay(S.sel, d => { d.rest = true; }); toast('휴식일로 기록했습니다'); break;
+    case 'restOff': mutateDay(S.sel, d => { delete d.rest; }); break;
     case 'wRange': S.wRange = v; S.wSel = null; render(); break;
     case 'runShortcut': { const n = (settings().scName || '').trim() || SC_NAME; S.scWait = Date.now(); location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(n); setTimeout(requestRender, 300); break; }
     case 'cmpPast': S.cmpPast = S.cmpPast === false; render(); break;
@@ -1049,7 +1066,7 @@ function addWarmup(name) {
 }
 function addExercise(name) {
   const last = lastSession(name, S.sel), sg = suggest(name, S.sel), n = last && !last.old ? Math.max(3, last.sets.length) : 3;
-  mutateDay(S.sel, d => d.ex.push({ name, sets: [...Array(n)].map(() => ({ w: sg.w, r: null })) }));
+  mutateDay(S.sel, d => { delete d.rest; d.ex.push({ name, sets: [...Array(n)].map(() => ({ w: sg.w, r: null })) }); });
   S.overlay = null; S.tab = 'gym'; render(); toast(`${name} 추가`);
   setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 50);
 }
