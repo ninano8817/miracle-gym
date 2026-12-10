@@ -355,32 +355,39 @@ function vSessBar(d) {
   const s = d === today() && sess(d); if (!s || s.state === 'done') return '';
   return `<div class="sessbar"><button class="btn" data-act="sessPause">${s.state === 'paused' ? `${ic('play', 16, 2.4)} 계속하기` : `${ic('pause', 16, 2.4)} 일시정지`}</button><button class="btn pri" data-act="sessEnd">${ic('stop', 16, 2.4)} 운동 종료</button></div>`;
 }
-/* ---------- 3분할 순환 ---------- */
+/* ---------- 4분할 순환 (가슴 → 등 → 어깨 A/B, 하체 주 2회) ---------- */
 function splitOfEx(exs) {
   const cnt = {}; (exs || []).filter(e => !e.wu).forEach(e => { const n = setsDone(e).length || (e.sets || []).length; const p = exInfo(e.name).part; cnt[p] = (cnt[p] || 0) + n; });
   let best = null; SPLITS.forEach(sp => { if ((cnt[sp.part] || 0) > 0 && (!best || cnt[sp.part] > cnt[best.part])) best = sp; });
+  // 같은 부위 루틴이 여럿(어깨 A/B)이면 종목이 더 많이 겹치는 쪽
+  if (best) { const names = new Set((exs || []).filter(e => !e.wu).map(e => e.name)), same = SPLITS.filter(sp => sp.part === best.part);
+    if (same.length > 1) best = same.reduce((b, sp) => sp.ex.filter(n => names.has(n)).length > b.ex.filter(n => names.has(n)).length ? sp : b, same[0]); }
   return best;
 }
 function splitState(d) {
   const todaySp = splitOfEx(getDay(d).ex), legs = SPLITS.find(x => x.id === 'legs'), ws = weekStart(d);
-  let last = null, lastOther = null, lastLeg = null, legWeek = 0;
+  let last = null, lastOther = null, lastLeg = null, lastSh = null, legWeek = 0;
   for (const s of sessions()) {
     if (s.old || s.date >= d) continue; const done = s.ex.filter(e => setsDone(e).length), sp = splitOfEx(done); if (!sp) continue;
     if (!last || s.date > last.date) last = { date: s.date, sp };
     if (sp !== legs && (!lastOther || s.date > lastOther.date)) lastOther = { date: s.date, sp };
+    if (sp.part === '어깨' && (!lastSh || s.date > lastSh.date)) lastSh = { date: s.date, sp };
     const legSets = done.reduce((a, e) => a + (exInfo(e.name).part === '하체' ? setsDone(e).length : 0), 0);
     if (legSets >= 6) { if (!lastLeg || s.date > lastLeg) lastLeg = s.date; if (s.date >= ws) legWeek++; }
   }
   const gap = lastLeg ? Math.round((parseD(d) - parseD(lastLeg)) / 864e5) : 99;
   // 하체 주 2회: 이번 주 2회 미만이고 마지막 하체 후 3일 이상 지났으면 하체, 아니면 가슴·등 번갈아
   const legDue = legWeek < 2 && gap >= 3 && !(last && last.sp === legs);
-  const next = legDue ? legs : lastOther && lastOther.sp.id === 'chest' ? SPLITS.find(x => x.id === 'back') : SPLITS.find(x => x.id === 'chest');
+  // 가슴 → 등 → 어깨(A/B 번갈아) → 가슴 …
+  const byId = id => SPLITS.find(x => x.id === id), shNext = lastSh && lastSh.sp.id === 'shoulderA' ? byId('shoulderB') : byId('shoulderA');
+  const prev = lastOther && lastOther.sp.id;
+  const next = legDue ? legs : prev === 'chest' ? byId('back') : prev === 'back' ? shNext : byId('chest');
   return { todaySp, last, next, legWeek };
 }
 function vSplit(d) {
   const { last, next, legWeek } = splitState(d);
   return `<div class="card col">
-    <div class="between"><b>오늘은 ${next.name} 차례</b><span class="muted sm">${last ? `지난번 ${md(last.date)} ${last.sp.name}` : '3분할 시작'} · 이번 주 하체 ${legWeek}/2</span></div>
+    <div class="between"><b>오늘은 ${next.name} 차례</b><span class="muted sm">${last ? `지난번 ${md(last.date)} ${last.sp.name}` : '4분할 시작'} · 이번 주 하체 ${legWeek}/2</span></div>
     <span class="sm">${next.name} ${next.sub}</span>
     <span class="muted sm">${splitList(next, d).map(n => `${n} ${setsFor(next, n)}`).join(' · ')} <b class="acc">· 본 운동 ${splitList(next, d).reduce((a, n) => a + setsFor(next, n), 0)}세트</b></span>
     <button class="btn pri" data-act="loadSplit" data-v="${next.id}">${next.name} 루틴 불러오기</button>
@@ -936,7 +943,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v56 (12/8)</div>
+    <div class="muted sm">앱 버전 v57 (12/11)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
