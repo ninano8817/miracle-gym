@@ -74,7 +74,13 @@ const settings = () => Object.assign(clone(DEFAULT_SETTINGS), S.docs.settings ||
 const getDay = d => S.docs['day:' + d] || { meals: [], ex: [], cardio: [] };
 const getHealth = d => S.docs['health:' + d] || {};
 function allExercises() { return EXERCISES.concat((settings().customEx || []).map(e => Object.assign({ gym: true, reps: '8-12', g: null }, e))); }
-function exInfo(name) { return allExercises().find(e => e.name === name) || { name, part: '기타', type: 'dumbbell', reps: '8-12' }; }
+// 이름이 바뀐 종목: 예전 기록도 새 이름으로 읽음 (불러올 때 한 번 일괄 변환)
+const RENAMED = { '사이드 레터럴 레이즈': '레터럴 레이즈 0°', '벤트오버 레터럴 레이즈': '레터럴 레이즈 90°' };
+function migrateNames() {
+  Object.keys(S.docs).filter(k => k.startsWith('day:')).forEach(k => { const d = S.docs[k];
+    if (d && Array.isArray(d.ex) && d.ex.some(e => RENAMED[e.name])) setDoc(k, Object.assign({}, d, { ex: d.ex.map(e => RENAMED[e.name] ? Object.assign({}, e, { name: RENAMED[e.name] }) : e) })); });
+}
+function exInfo(name) { name = RENAMED[name] || name; return allExercises().find(e => e.name === name) || { name, part: '기타', type: 'dumbbell', reps: '8-12' }; }
 
 function setDoc(key, data) {
   S.docs[key] = data; pending[key] = data; saveJSON('mg_pending', pending); saveJSON('mg_cache', S.docs); flush();
@@ -101,7 +107,7 @@ async function loadDocs() {
   if (error) { setSync('err'); return; }
   const next = {}; data.forEach(r => next[r.key] = r.data);
   Object.keys(pending).forEach(k => next[k] = pending[k]);
-  S.docs = next; saveJSON('mg_cache', S.docs); setSync(Object.keys(pending).length ? 'saving' : 'ok'); requestRender();
+  S.docs = next; saveJSON('mg_cache', S.docs); migrateNames(); setSync(Object.keys(pending).length ? 'saving' : 'ok'); requestRender();
 }
 /* ---------- 운동 카드 끌어서 순서 바꾸기 ---------- */
 let DRAG = null;
@@ -943,7 +949,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v57 (12/11)</div>
+    <div class="muted sm">앱 버전 v58 (12/11)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
