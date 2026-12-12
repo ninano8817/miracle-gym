@@ -462,7 +462,9 @@ function vGym() {
   ${ss && ss.state === 'done' && d === today() ? `<div class="row g6 sm"><span class="muted">운동을 마쳤습니다.</span><button class="chipbtn" data-act="sessResume">이어서 하기</button></div>` : ''}
   ${ex.some(e => !e.wu) ? '' : day.rest ? vRest(d) : vSplit(d)}
   ${ex.some(e => !e.wu) || day.rest ? '' : `<div class="card col"><b>직접 고르려면</b><span class="muted sm">이번 주 부족한 부위: ${(() => { const p = weekParts(weekStart(d)); return MAIN_PARTS.slice().sort((a, b) => p[a] - p[b])[0]; })()}</span></div>`}
+  ${ex.length > 1 && !S.delMode ? `<div class="between sm"><span class="muted">${ex.length}종목</span><button class="chipbtn sm" data-act="delMode">${ic('check', 14, 2.6)} 여러 개 선택 삭제</button></div>` : ''}
   ${ex.map((e, i) => exCard(e, i, d)).join('')}
+  ${S.delMode ? vDelBar(ex) : ''}
   <div class="grid2 g6"><button class="dashed" data-act="openSearch" data-v="wu">${ic('search', 18, 2.2)} 워밍업 추가</button><button class="dashed" data-act="openSearch">${ic('search', 18, 2.2)} 종목 추가</button></div>
   ${ex.some(e => !e.wu) ? `<div class="row g6 sm wrap"><span class="muted">루틴에서 빠진 종목 더하기:</span>${SPLITS.map(x => `<button class="chipbtn" data-act="loadSplit" data-v="${x.id}">${x.name}</button>`).join('')}</div>` : ''}
   <div class="card col">
@@ -487,8 +489,9 @@ function exCard(e, i, d) {
       <label class="cell"><input type="number" inputmode="numeric" value="${s.r ?? ''}" placeholder="${sg.r ?? ''}" data-set="${i}:${j}:r" aria-label="${j + 1}세트 ${info.type === 'time' ? '초' : '회'}"></label>
       <button class="chk ${s.done ? 'on' : ''}" data-act="setDone" data-v="${i}:${j}" aria-label="${j + 1}세트 완료">${ic('check', 18, 3)}</button></div>${s.done && s.rir == null && T.input && !s.wu ? `<div class="rirrow"><span class="sm muted">몇 회 더 할 수 있었나요?</span>${[0, 1, 2, 3].map(n => `<button class="chipbtn sm" data-act="rir" data-v="${i}:${j}:${n}">${n === 3 ? '3+' : n}</button>`).join('')}</div>` : ''}`;
   }).join('');
-  return `<div class="card excard" data-ex="${i}">
-    <div class="between"><div class="row g6 grow"><button class="grip" aria-label="${esc(e.name)} 순서 옮기기 (끌기)">${ic('grip', 20, 2.4)}</button><div class="col"><b class="lg">${e.wu ? '<span class="wubadge">워밍업</span>' : ''}${e.neg ? '<span class="wubadge neg">네거티브</span>' : ''}${esc(e.name)}</b><span class="muted sm">${T.label} · ${T.hint}${info.type === 'barbell' ? ` (${bar}kg)` : ''} · 휴식 ${fmtRest(restOf(e.name))}</span></div></div>
+  const dp = S.delPick || [], dOn = dp.includes(i);
+  return `<div class="card excard ${S.delMode && dOn ? 'delon' : ''}" data-ex="${i}">
+    <div class="between"><div class="row g6 grow">${S.delMode ? `<button class="pickbox ${dOn ? 'on' : ''}" data-act="delPick" data-v="${i}" aria-pressed="${dOn}" aria-label="${esc(e.name)} 선택">${dOn ? ic('check', 16, 3) : ''}</button>` : `<button class="grip" aria-label="${esc(e.name)} 순서 옮기기 (끌기)">${ic('grip', 20, 2.4)}</button>`}<div class="col"><b class="lg">${e.wu ? '<span class="wubadge">워밍업</span>' : ''}${e.neg ? '<span class="wubadge neg">네거티브</span>' : ''}${esc(e.name)}</b><span class="muted sm">${T.label} · ${T.hint}${info.type === 'barbell' ? ` (${bar}kg)` : ''} · 휴식 ${fmtRest(restOf(e.name))}</span></div></div>
       <div class="row g4"><span class="pill">${doneN} / ${workN}</span><button class="iconbtn sm round acc" data-act="guide" data-v="${esc(e.name)}" aria-label="${esc(e.name)} 자세 보기">${ic('info', 18)}</button></div></div>
     ${e.wu ? vWarmTip(e.name, sg, info) : ''}${e.neg ? vNegTip(e.name, info) : ''}
     <div class="sethead"><span>세트</span><span>지난번</span><span>${T.input || ''}${T.input ? ' kg' : ''}</span><span>${info.type === 'time' ? '초' : '회'}</span><span></span></div>
@@ -504,7 +507,7 @@ function vSearch() {
   let list = allExercises().filter(e => (S.part === '전체' || e.part === S.part) && (!gymOnly || e.gym || e.co));
   let res = list.map(e => ({ e, m: match(e.name, `${e.en || ''} ${e.alias || ''}`, q) })).filter(x => x.m).sort((a, b) => b.m.score - a.m.score);
   const recent = []; sessions().forEach(s => s.ex.forEach(x => { if (!s.old && !recent.includes(x.name)) recent.push(x.name); }));
-  const fallback = !q && S.part === '전체';
+  const fallback = !q && S.part === '전체', pick = S.pick || [];
   return `<div class="page sheet">
   <div class="searchhead">
     <div class="row g6"><button class="iconbtn" data-act="closeOverlay" aria-label="닫기">${ic('left', 22, 2.2)}</button>
@@ -513,19 +516,21 @@ function vSearch() {
     <div class="chips scroll">${['전체', ...PARTS].map(p => `<button class="chip ${S.part === p ? 'on' : ''}" data-act="part" data-v="${p}">${p}</button>`).join('')}</div>
     <label class="between toggle"><span>우리 헬스장 기구만 (단지 · 회사)</span><input type="checkbox" data-act="gymOnly" ${gymOnly ? 'checked' : ''}></label>
   </div>
-  <div id="exRes">${fallback && recent.length ? `<div class="sec">최근 한 종목</div><div class="chips">${recent.slice(0, 8).map(n => `<button class="chip" data-act="addEx" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
+  <div id="exRes">${fallback && recent.length ? `<div class="sec">최근 한 종목</div><div class="chips">${recent.slice(0, 8).map(n => `<button class="chip ${pick.includes(n) ? 'on' : ''}" data-act="pickEx" data-v="${esc(n)}">${pick.includes(n) ? ic('check', 13, 2.6) + ' ' : ''}${esc(n)}</button>`).join('')}</div>` : ''}
   <div class="sec">${q ? `검색 결과 ${res.length}` : S.part === '전체' ? '전체 종목' : S.part}</div>
   <div class="list">${res.map(({ e, m }) => { const ls = lastSession(e.name, today()); return `<div class="lrow">
       <button class="thumb" data-act="guide" data-v="${esc(e.name)}" aria-label="${esc(e.name)} 설명 보기">${e.img ? `<img src="img/${e.img}_0.jpg" alt="" loading="lazy">` : `<span class="ph">${ic('gym', 20)}</span>`}<i>${ic('info', 12, 2.6)}</i></button>
-      <button class="lmain" data-act="addEx" data-v="${esc(e.name)}"><span class="col f1"><span>${hlName(e.name, m.hl)}${e.gym && e.co ? ' <span class="tag co">단지·회사</span>' : e.gym ? '' : e.co ? ' <span class="tag co">회사 헬스장</span>' : ' <span class="tag">헬스장에 없음</span>'}</span><span class="muted sm">${e.part} · ${(TYPES[e.type] || {}).label || ''} · ${ls ? `지난번 ${fmtSet(e.type, ls.sets[0])}` : '처음 하는 종목'}</span></span>
-      <span class="acc b sm">${S.searchWu ? '워밍업' : '추가'}</span></button></div>`; }).join('') || `<div class="muted pad">검색 결과가 없습니다.</div>`}</div></div>
+      <button class="lmain" data-act="pickEx" data-v="${esc(e.name)}" aria-pressed="${pick.includes(e.name)}"><span class="col f1"><span>${hlName(e.name, m.hl)}${e.gym && e.co ? ' <span class="tag co">단지·회사</span>' : e.gym ? '' : e.co ? ' <span class="tag co">회사 헬스장</span>' : ' <span class="tag">헬스장에 없음</span>'}</span><span class="muted sm">${e.part} · ${(TYPES[e.type] || {}).label || ''} · ${ls ? `지난번 ${fmtSet(e.type, ls.sets[0])}` : '처음 하는 종목'}</span></span>
+      <span class="pickbox ${pick.includes(e.name) ? 'on' : ''}">${pick.includes(e.name) ? pick.indexOf(e.name) + 1 : ''}</span></button></div>`; }).join('') || `<div class="muted pad">검색 결과가 없습니다.</div>`}</div>
+  ${pick.length ? `<div class="pickbar"><div class="col f1 mn"><b class="sm">${pick.length}개 선택${S.searchWu ? ' · 워밍업' : ''}</b><span class="muted sm ell">${pick.map(esc).join(' · ')}</span></div>
+    <button class="btn sm" data-act="pickClear">선택 초기화</button><button class="btn pri sm" data-act="pickAdd">${pick.length}개 추가</button></div>` : ''}</div>
   <div class="card col">
     <b>찾는 종목이 없나요?</b>
     <div class="row g6"><input id="newExName" placeholder="종목 이름" value="${esc(q && !/^[ㄱ-ㅎ]+$/.test(q) ? q : '')}" aria-label="새 종목 이름">
       <select id="newExPart" aria-label="부위">${PARTS.map(p => `<option>${p}</option>`).join('')}</select></div>
     <div class="row g6"><select id="newExType" aria-label="기구 유형">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select>
       <button class="btn pri" data-act="newEx">새 종목 만들기</button></div>
-  </div><div style="height:40px"></div></div>`;
+  </div><div style="height:110px"></div></div>`;
 }
 
 /* ---------- 가이드 ---------- */
@@ -949,7 +954,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v58 (12/11)</div>
+    <div class="muted sm">앱 버전 v59 (12/12)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
@@ -990,12 +995,12 @@ document.addEventListener('click', async ev => {
   if (el.classList.contains('modal') && modal) return;
   const act = el.dataset.act, v = el.dataset.v;
   switch (act) {
-    case 'tab': S.tab = v; S.overlay = null; render(); window.scrollTo(0, 0); break;
-    case 'dprev': S.sel = addDays(S.sel, -1); S.editHealth = null; render(); break;
-    case 'dnext': if (S.sel < today()) { S.sel = addDays(S.sel, 1); render(); } break;
-    case 'dtoday': S.sel = today(); render(); break;
+    case 'tab': S.tab = v; S.overlay = null; S.delMode = false; render(); window.scrollTo(0, 0); break;
+    case 'dprev': S.delMode = false; S.sel = addDays(S.sel, -1); S.editHealth = null; render(); break;
+    case 'dnext': S.delMode = false; if (S.sel < today()) { S.sel = addDays(S.sel, 1); render(); } break;
+    case 'dtoday': S.delMode = false; S.sel = today(); render(); break;
     case 'openSettings': S.overlay = 'settings'; loadToken(); render(); window.scrollTo(0, 0); break;
-    case 'closeOverlay': S.overlay = null; render(); break;
+    case 'closeOverlay': S.overlay = null; S.pick = []; render(); break;
     case 'editHealth': S.editHealth = v; render(); setTimeout(() => { const i = document.getElementById('hIn'); i && i.focus(); }, 30); break;
     case 'openFood': S.foodSlot = v; S.tab = 'food'; S.cart = []; S.fq = ''; render(); window.scrollTo(0, 0); break;
     case 'usual': { const u = settings().usual[v] || []; mutateDay(S.sel, d => u.forEach(m => d.meals.push(Object.assign({}, m, { id: uid(), slot: v })))); toast(`${SLOT_LABEL[v]} 기록 완료`); break; }
@@ -1033,9 +1038,12 @@ document.addEventListener('click', async ev => {
       if (!n) { toast('음식 이름을 입력하세요'); break; }
       S.manual = false; mutateSettings(s => { s.customFoods = (s.customFoods || []).filter(x => x.n !== n).concat([f]); }); addCart(f); break;
     }
-    case 'openSearch': S.overlay = 'search'; S.searchWu = v === 'wu'; S.q = ''; render(); window.scrollTo(0, 0); setTimeout(() => document.getElementById('exQ')?.focus(), 50); break;
+    case 'openSearch': S.overlay = 'search'; S.searchWu = v === 'wu'; S.q = ''; S.pick = []; render(); window.scrollTo(0, 0); setTimeout(() => document.getElementById('exQ')?.focus(), 50); break;
     case 'part': S.part = v; S._keepScroll = true; render(); break;
     case 'addEx': if (S.searchWu) addWarmup(v); else addExercise(v); break;
+    case 'pickEx': { const p = S.pick = S.pick || [], i = p.indexOf(v); if (i < 0) p.push(v); else p.splice(i, 1); patch('exRes', vSearch); break; }
+    case 'pickClear': S.pick = []; patch('exRes', vSearch); break;
+    case 'pickAdd': { const p = (S.pick || []).slice(); S.pick = []; if (!p.length) break; if (S.searchWu) addWarmup(p); else addExercise(p); break; }
     case 'searchMode': S.searchWu = v === 'wu'; patch('exRes', vSearch); document.querySelectorAll('[data-act=searchMode]').forEach(b => b.classList.toggle('on', (b.dataset.v === 'wu') === S.searchWu)); break;
     case 'newEx': {
       const name = document.getElementById('newExName').value.trim(); if (!name) { toast('종목 이름을 입력하세요'); break; }
@@ -1053,6 +1061,13 @@ document.addEventListener('click', async ev => {
     case 'rirClr': { const [i, j] = v.split(':').map(Number); mutateDay(S.sel, d => { delete d.ex[i].sets[j].rir; }); break; }
     case 'setAdd': mutateDay(S.sel, d => { const e = d.ex[+v], l = e.sets[e.sets.length - 1]; e.sets.push(e.wu ? { wu: true, w: l ? l.w : null, r: l ? l.r : null } : { w: l ? l.w : null, r: null }); }); break;
     case 'setDel': mutateDay(S.sel, d => { const e = d.ex[+v]; if (e.sets.length > 1) e.sets.pop(); }); break;
+    case 'delMode': S.delMode = true; S.delPick = []; S._keepScroll = true; render(); break;
+    case 'delPick': { const p = S.delPick = S.delPick || [], k = +v, j = p.indexOf(k); if (j < 0) p.push(k); else p.splice(j, 1); S._keepScroll = true; render(); break; }
+    case 'delAll': { const n = getDay(S.sel).ex.length; S.delPick = (S.delPick || []).length === n ? [] : [...Array(n).keys()]; S._keepScroll = true; render(); break; }
+    case 'delClear': S.delPick = []; S._keepScroll = true; render(); break;
+    case 'delCancel': S.delMode = false; S.delPick = []; S._keepScroll = true; render(); break;
+    case 'delGo': { const p = S.delPick || []; if (!p.length || !confirmBox(el, `${p.length}개 종목을 삭제할까요?`)) break;
+      S.delMode = false; S.delPick = []; S._keepScroll = true; mutateDay(S.sel, d => { d.ex = d.ex.filter((_, i) => !p.includes(i)); }); toast(`${p.length}개 종목 삭제`); break; }
     case 'exDel': if (confirmBox(el, '이 종목을 삭제할까요?')) mutateDay(S.sel, d => { d.ex.splice(+v, 1); }); break;
     case 'cardioAdd': { const min = num(document.getElementById('cMin').value), km = num(document.getElementById('cKm').value); if (!min && !km) { toast('시간이나 거리를 입력하세요'); break; } mutateDay(S.sel, d => d.cardio.push({ type: document.getElementById('cType').value, min, km })); break; }
     case 'cardioDel': mutateDay(S.sel, d => d.cardio.splice(+v, 1)); break;
@@ -1067,20 +1082,32 @@ document.addEventListener('click', async ev => {
     case 'logout': await sb.auth.signOut(); S.docs = {}; localStorage.removeItem('mg_cache'); S.overlay = null; render(); break;
   }
 });
+// 운동 목록 여러 개 선택 삭제 바
+function vDelBar(ex) {
+  const n = (S.delPick || []).length, all = n === ex.length;
+  return `<div class="pickbar nav"><div class="col f1 mn"><b class="sm">${n ? `${n}개 선택` : '삭제할 종목을 고르세요'}</b>
+    <span class="row g6 sm"><button class="lnk" data-act="delAll">${all ? '전체 해제' : '전체 선택'}</button>${n ? '<button class="lnk" data-act="delClear">선택 초기화</button>' : ''}</span></div>
+    <button class="btn sm" data-act="delCancel">취소</button><button class="btn sm danger" data-act="delGo" ${n ? '' : 'disabled'}>${n ? `${n}개 삭제` : '삭제'}</button></div>`;
+}
 function confirmBox(el, msg) { if (el.dataset.armed) return true; el.dataset.armed = '1'; toast(msg + ' 한 번 더 누르면 삭제'); setTimeout(() => delete el.dataset.armed, 2500); return false; }
 
 function addCart(f) { const ex = S.cart.find(c => c.n === f.n); if (ex) ex.q += 1; else S.cart.push({ n: f.n, k: +f.k || 0, p: +f.p || 0, c: +f.c || 0, f: +f.f || 0, q: 1 }); S.fq = ''; S._keepScroll = true; render(); toast(`${f.n} 담음`); }
 // 워밍업: 사용자가 고른 종목을 맨 위 워밍업 묶음 끝에 추가 (본 운동과 같은 종목도 가능)
-function addWarmup(name) {
-  const sg = suggest(name, S.sel), sets = warmups(name, sg.w).map(x => Object.assign({}, x, { wu: true }));
-  if (sets.length < 2) sets.push(Object.assign({}, sets[0]));
-  mutateDay(S.sel, d => { const at = d.ex.findIndex(e => !e.wu); d.ex.splice(at < 0 ? d.ex.length : at, 0, { name, wu: true, sets }); });
-  S.overlay = null; S.searchWu = false; S.tab = 'gym'; render(); toast(`워밍업 ${name} 추가`); window.scrollTo(0, 0);
+// 한 종목 또는 여러 종목(선택 순서대로)을 한 번에 추가
+const addMsg = (names, pre) => names.length > 1 ? `${pre}${names.length}종목 추가` : `${pre}${names[0]} 추가`;
+function addWarmup(names) {
+  names = [].concat(names);
+  const items = names.map(name => { const sg = suggest(name, S.sel), sets = warmups(name, sg.w).map(x => Object.assign({}, x, { wu: true }));
+    if (sets.length < 2) sets.push(Object.assign({}, sets[0])); return { name, wu: true, sets }; });
+  mutateDay(S.sel, d => { const at = d.ex.findIndex(e => !e.wu); d.ex.splice(at < 0 ? d.ex.length : at, 0, ...items); });
+  S.overlay = null; S.searchWu = false; S.tab = 'gym'; render(); toast(addMsg(names, '워밍업 ')); window.scrollTo(0, 0);
 }
-function addExercise(name) {
-  const last = lastSession(name, S.sel), sg = suggest(name, S.sel), n = last && !last.old ? Math.max(3, last.sets.length) : 3;
-  mutateDay(S.sel, d => { delete d.rest; d.ex.push({ name, sets: [...Array(n)].map(() => ({ w: sg.w, r: null })) }); });
-  S.overlay = null; S.tab = 'gym'; render(); toast(`${name} 추가`);
+function addExercise(names) {
+  names = [].concat(names);
+  const items = names.map(name => { const last = lastSession(name, S.sel), sg = suggest(name, S.sel), n = last && !last.old ? Math.max(3, last.sets.length) : 3;
+    return { name, sets: [...Array(n)].map(() => ({ w: sg.w, r: null })) }; });
+  mutateDay(S.sel, d => { delete d.rest; d.ex.push(...items); });
+  S.overlay = null; S.tab = 'gym'; render(); toast(addMsg(names, ''));
   setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 50);
 }
 
