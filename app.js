@@ -11,7 +11,7 @@ const MAIN_PARTS = ['가슴', '어깨', '등', '팔', '하체'];  // 11-11부터
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const START_WEIGHT = 79;
 const DEFAULT_SETTINGS = {
-  targets: { kcal: 2150, p: 150 }, bar: 10, rest: 90, restBig: 150, restSmall: 75, planStart: '2026-11-05', gymOnly: true, goalW: 70, rate: 0.6, goalFat: 16,
+  targets: { kcal: 2150, p: 150 }, bar: 10, rest: 90, restBig: 150, restSmall: 75, planStart: '2026-11-05', gymOnly: true, keepAwake: true, goalW: 70, rate: 0.6, goalFat: 16,
   usual: {
     breakfast: [{ n: '플레인 베이글', k: 260, p: 10, c: 50, f: 2 }, { n: '크림치즈', k: 100, p: 2, c: 2, f: 10 }],
     post: [{ n: '프로틴 1스쿱', k: 120, p: 24, c: 3, f: 1.5 }],
@@ -163,6 +163,19 @@ function coachLog(n) {
 const SC_NAME = '건강 데이터 서버 동기화';
 function setSync(s) { S.syncing = s; const el = document.getElementById('syncdot'); if (el) el.className = 'syncdot ' + s; }
 window.addEventListener('online', flush);
+/* ---------- 화면 켜짐 유지 (Screen Wake Lock) ----------
+   앱이 화면에 떠 있는 동안만 유지. 백그라운드로 가면 OS가 자동 해제 → 다시 보일 때 재요청.
+   iOS 사파리는 사용자 터치 직후에만 허용될 수 있어 첫 터치 때도 요청함 */
+let wakeLock = null;
+async function wakeOn() {
+  if (!('wakeLock' in navigator) || settings().keepAwake === false || document.visibilityState !== 'visible' || wakeLock) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); S.wake = true;
+    wakeLock.addEventListener('release', () => { wakeLock = null; S.wake = false; }); } catch (e) { wakeLock = null; S.wake = false; }
+}
+function wakeOff() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } S.wake = false; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wakeOn(); });
+['pointerdown', 'touchend'].forEach(t => document.addEventListener(t, () => { if (!wakeLock) wakeOn(); }, { passive: true }));
+wakeOn();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user) { loadDocs(); flush();
   if (S.scWait && Date.now() - S.scWait < 10 * 60e3) { [2500, 6000].forEach(t => setTimeout(loadDocs, t)); setTimeout(() => { S.scWait = null; requestRender(); }, 6500); } } });
 
@@ -1013,6 +1026,7 @@ function vSettings() {
       <label class="field"><span>목표 체지방률 %</span><input type="number" step="0.5" data-setting="goalFat" value="${st.goalFat}"></label>
       ${S.docs.past2023 ? `<label class="field"><span>과거 비교 시작일 (= 올해 시작일)</span><input type="date" data-setting-text="pastStart" value="${st.pastStart || S.docs.past2023.start}"></label>` : ''}
     </div>
+    <label class="between toggle"><span class="col"><span>앱을 보는 동안 화면 켜짐 유지</span><span class="sm muted">${'wakeLock' in navigator ? (S.wake ? '지금 켜짐 유지 중' : '앱을 터치하면 적용됩니다') : '이 브라우저는 지원하지 않습니다 (iOS 16.4 이상 필요)'}</span></span><input type="checkbox" data-act="keepAwake" ${st.keepAwake !== false ? 'checked' : ''}></label>
   </div>
   <div class="card col">
     <b>아이폰 건강 데이터 자동 수집</b>
@@ -1038,7 +1052,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v65 (12/15)</div>
+    <div class="muted sm">앱 버전 v66 (12/15)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
@@ -1212,6 +1226,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.dataset.act === 'gymOnly') { mutateSettings(s => { s.gymOnly = el.checked; }); return; }
+  if (el.dataset.act === 'keepAwake') { mutateSettings(s => { s.keepAwake = el.checked; }); el.checked ? wakeOn() : wakeOff(); return; }
   if (el.dataset.set) {
     const [i, j, k] = el.dataset.set.split(':'); let val = num(el.value);
     const d0 = getDay(S.sel), info = exInfo(d0.ex[+i].name);
