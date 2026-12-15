@@ -25,6 +25,8 @@ export const EXERCISES = [
     g: ['윗가슴 · 전면 어깨', ['벤치 30° 전후로 세우기', '쇄골 아래까지 천천히 내리기', '살짝 모으며 밀어 올리기'], ['각도를 너무 세움', '허리를 과하게 아치'], '덤벨 프레스'] },
   { name: '덤벨 플라이', en: 'dumbbell fly', alias: '플라이', part: '가슴', type: 'dumbbell', gym: true, reps: '10-15', img: 'Dumbbell_Flyes',
     g: ['가슴', ['팔꿈치를 살짝 굽혀 고정', '큰 원을 그리며 옆으로 내리기', '가슴을 모으며 끌어안듯 올리기'], ['팔꿈치를 굽혔다 폈다 함', '너무 무겁게 함'], '펙 덱 플라이'] },
+  { name: '체스트 프레스 (머신)', en: 'machine chest press seated', alias: '체스트프레스 체프 머신 체스트 시티드 체스트 프레스 머신프레스', part: '가슴', type: 'machine', gym: false, co: true, reps: '8-12', img: 'Machine_Bench_Press',
+    g: ['가슴 전체 · 삼두 · 전면 어깨', ['손잡이가 가슴 중간(유두) 높이에 오게 시트 높이 맞추기', '등을 패드에 붙이고 견갑을 모아 아래로 고정', '팔꿈치를 살짝 내린 채(45°) 앞으로 밀기, 끝에서 팔꿈치를 완전히 잠그지 않기', '2~3초 동안 가슴이 늘어나는 느낌으로 되돌리기'], ['시트가 너무 높거나 낮아 어깨로 밀기', '등이 패드에서 떨어짐', '무게를 떨어뜨리듯 되돌리기'], '벤치프레스 · 인클라인 덤벨 프레스'] },
   { name: '펙 덱 플라이', en: 'pec deck fly butterfly', alias: '펙덱 체스트플라이', part: '가슴', type: 'machine', gym: true, reps: '10-15', img: 'Butterfly',
     g: ['가슴 안쪽', ['손잡이가 가슴 높이에 오게 시트 조정', '팔꿈치를 살짝 굽혀 앞으로 모으기', '1초 조이고 천천히 벌리기'], ['어깨가 앞으로 말림', '반동 사용'], '덤벨 플라이'] },
   { name: '스미스 벤치프레스', en: 'smith bench press', alias: '스미스벤치', part: '가슴', type: 'smith', gym: true, reps: '8-12', img: 'Smith_Machine_Bench_Press',
