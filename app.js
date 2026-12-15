@@ -213,6 +213,78 @@ function suggest(name, before) {
   if (allHit) { const inc = type === 'dumbbell' ? 1 : type === 'barbell' || type === 'machine' || type === 'cable' ? 5 : 2.5; return { w: top + inc, r: lo, text: `지난번 모두 ${hi}회 달성 → ${fmtW(type, top + inc, barOf(info))} 추천`, up: true }; }
   return { w: top, r: hi, text: `${fmtW(type, top, barOf(info))} 유지 · 모든 세트 ${hi}회 목표`, up: false };
 }
+/* ---------- 한계 지점 · 돌파 추적 ---------- */
+// 한계 = 기준 반복 수(첫 세트 반복, 범위 상단까지)를 처음 못 채운 세트, 없으면 여유 0을 기록한 첫 세트
+const W_TYPES = new Set(['barbell', 'smith', 'dumbbell', 'machine', 'cable']);
+const hardOf = (type, w) => type === 'assist' ? -(+w || 0) : (+w || 0);   // 클수록 어려움 (어시스트는 보조가 적을수록)
+function sessStats(name, sets) {
+  const info = exInfo(name), type = info.type, [, hi] = repRange(name), rs = sets.map(s => +s.r || 0);
+  if (!rs.length) return null;
+  // 기준 무게 = 가장 많이 쓴 무게 중 가장 어려운 무게
+  const cnt = {}; sets.forEach(s => { const k = +s.w || 0; cnt[k] = (cnt[k] || 0) + 1; });
+  const work = W_TYPES.has(type) || type === 'assist' ? +Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x] || hardOf(type, y) - hardOf(type, x))[0] : null;
+  const tgt = type === 'time' ? rs[0] : Math.min(rs[0], hi);   // 기준: 첫 세트 반복 수 (범위 상단까지)
+  let li = rs.findIndex(r => r < tgt); if (li < 0) li = sets.findIndex(s => s.rir === 0);
+  const total = rs.reduce((x, y) => x + y, 0), drop = rs.length >= 3 && rs[0] ? Math.round((1 - rs[rs.length - 1] / rs[0]) * 100) : 0;
+  const e1 = W_TYPES.has(type) ? Math.max(...sets.map(s => (+s.w || 0) * (1 + (+s.r || 0) / 30))) : null;
+  return { type, work, tgt, limit: li < 0 ? null : { idx: li, r: rs[li], w: +sets[li].w || 0 }, total, drop, e1, n: rs.length };
+}
+// 이번(cur) vs 지난번(prev): up 돌파 · same 유지 · down 하락 · heavier 무게 상향 · lighter 무게 하향
+function cmpStats(cur, prev) {
+  if (!cur || !prev) return null;
+  if (cur.work != null && prev.work != null && cur.work !== prev.work) return hardOf(cur.type, cur.work) > hardOf(cur.type, prev.work) ? 'heavier' : 'lighter';
+  const pos = s => s.limit ? s.limit.idx * 1000 + s.limit.r : 1e9;
+  if (cur.total > prev.total || (cur.n >= prev.n && pos(cur) > pos(prev))) return 'up';
+  if (cur.total <= prev.total - 2 || (cur.n >= prev.n && pos(cur) < pos(prev) && cur.total < prev.total)) return 'down';
+  return 'same';
+}
+const CMP = { up: ['한계 돌파', 'ok'], same: ['유지', 'mid'], down: ['컨디션 체크', 'warn'], heavier: ['무게 상향', 'ok'], lighter: ['무게 하향', 'mid'] };
+// 종목별 최근 기록 (최신순) — 네거티브·워밍업·2024 기록 제외
+function exHistory(name, before, n = 8) {
+  const out = [];
+  for (const s of sessions()) { if (s.old || s.date >= before) continue; const e = s.ex.find(x => x.name === name && !x.neg && !x.wu); if (!e) continue;
+    const sets = setsDone(e); if (!sets.length) continue; out.push({ date: s.date, st: sessStats(name, sets) }); if (out.length >= n) break; }
+  out.forEach((h, i) => { h.cmp = cmpStats(h.st, out[i + 1] && out[i + 1].st); });
+  return out;
+}
+const limitTxt = st => !st ? '' : st.limit ? `${st.limit.idx + 1}세트 · ${st.limit.r}${st.type === 'time' ? '초' : '회'}` : '전 세트 달성';
+// 연속 돌파·정체 코칭
+function limitCoach(name, hist) {
+  const [h0, h1] = hist; if (!h0) return '';
+  const ty = h0.st.type;
+  if (h0.cmp && h1 && h1.cmp && ['up', 'heavier'].includes(h0.cmp) && ['up', 'heavier'].includes(h1.cmp) && h0.cmp === 'up')
+    return ty === 'assist' ? '2회 연속 돌파 · 보조를 5kg 줄여 볼 때입니다' : W_TYPES.has(ty) ? '2회 연속 돌파 · 무게를 한 단계 올려 볼 때입니다' : '2회 연속 돌파 · 세트당 목표를 1회 올려 보세요';
+  if (h0.cmp && h1 && h1.cmp && ['same', 'down'].includes(h0.cmp) && ['same', 'down'].includes(h1.cmp))
+    return '같은 한계가 3회째 · 정체 구간입니다. 세트 1개 줄이기, 네거티브 추가, 휴식 +30초 중 하나를 해 보세요';
+  if (h0.st.drop >= 30) return `지난번 첫 세트→마지막 세트 ${h0.st.drop}% 하락 · 휴식을 30초 늘리면 뒤 세트가 덜 무너집니다`;
+  return '';
+}
+function vLimit(e, i, d, hist, liveSt) {
+  const prev = hist[0] && hist[0].st; if (!prev && !liveSt) return '';
+  const chips = [];
+  if (prev) {
+    chips.push(`<span class="lbadge ${prev.limit ? '' : 'ok'}" title="지난번 한계 지점">${ic('flag', 13, 2.4)} 한계 ${limitTxt(prev)}</span>`);
+    chips.push(`<span class="lbadge mid">총 ${prev.total}${prev.type === 'time' ? '초' : '회'}${prev.work != null && prev.type !== 'time' ? ` @${prev.type === 'assist' ? '보조 ' : ''}${r1(prev.work)}` : ''}</span>`);
+    if (prev.e1) chips.push(`<span class="lbadge mid" title="추정 1RM = 무게 × (1 + 반복/30)">1RM≈${r1(prev.e1)}</span>`);
+  }
+  let live = '';
+  if (liveSt && prev) {
+    const allDone = (e.sets || []).filter(s => !s.wu).every(s => s.done), c = allDone ? cmpStats(liveSt, prev) : null;
+    live = c ? `<span class="lres ${CMP[c][1]}">${CMP[c][0]}${c === 'up' ? ` +${liveSt.total - prev.total}` : ''}</span>`
+      : `<span class="sm muted">오늘 ${liveSt.total} / 지난번 ${prev.total}${liveSt.total > prev.total ? ' · 이미 넘었어요' : ''}</span>`;
+    if (liveSt.drop >= 30 && liveSt.n >= 3) live += `<span class="sm warnt">세트 간 ${liveSt.drop}% 하락 · ${allDone ? '다음 운동 땐' : '다음 세트는'} 휴식 +30초</span>`;
+  }
+  const coach = limitCoach(e.name, hist);
+  return `<div class="limitbox"><div class="row g4 wrap">${chips.join('')}${live ? `<span class="f1"></span>${live}` : ''}</div>${coach ? `<span class="sm acc b">${esc(coach)}</span>` : ''}</div>`;
+}
+function vLimitHist(name) {
+  const hist = exHistory(name, '9999-12-31', 8); if (!hist.length) return '';
+  const unit = hist[0].st.type === 'time' ? '초' : '회';
+  return `<div class="sec">한계 기록</div><div class="lhist">${hist.map(h => `<div class="lrow"><span class="muted sm">${h.date.slice(5).replace('-', '/')}</span>
+    <span class="sm">${h.st.work != null && h.st.type !== 'time' ? `${h.st.type === 'assist' ? '보조 ' : ''}${r1(h.st.work)} · ` : ''}한계 ${limitTxt(h.st)} · 총 ${h.st.total}${unit}${h.st.e1 ? ` · 1RM≈${r1(h.st.e1)}` : ''}</span>
+    ${h.cmp ? `<span class="lres ${CMP[h.cmp][1]}">${CMP[h.cmp][0]}</span>` : '<span></span>'}</div>`).join('')}</div>`;
+}
+
 // 복합 종목(여러 관절·큰 근육) = 긴 휴식, 고립 종목 = 짧은 휴식
 const COMPOUND = new Set(['벤치프레스', '인클라인 벤치프레스', '인클라인 덤벨 프레스', '덤벨 벤치프레스', '어시스트 딥스', '백스쿼트', '루마니안 데드리프트', '데드리프트', '불가리안 스플릿 스쿼트', '레그프레스', '시티드 레그프레스 (머신)', '런지', '맨몸 런지', '워킹 런지', '바벨 로우', '원암 덤벨 로우', '시티드 케이블 로우', '랫풀다운', '어시스트 풀업', '풀업', '밀리터리 프레스', '스미스 숄더프레스', '덤벨 숄더프레스', '오버헤드프레스', '힙 쓰러스트', '스미스 스쿼트']);
 function isCompound(name) { const i = exInfo(name); return COMPOUND.has(name) || i.type === 'barbell' || i.type === 'smith'; }
@@ -228,6 +300,7 @@ const ICON = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   gym: '<path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   food: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M9 7.5c0-1.5 1-2 1-3.5M14 7.5c0-1.5 1-2 1-3.5"/>',
   chart: '<path d="M5 20V11M12 20V5M19 20v-6M3 20h18"/>',
   gear: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
@@ -478,22 +551,25 @@ function vGym() {
 }
 function exCard(e, i, d) {
   const info = exInfo(e.name), T = TYPES[info.type] || TYPES.dumbbell, last = lastSession(e.name, d), sg = suggest(e.name, d), bar = barOf(info);
+  const hist = e.wu || e.neg ? [] : exHistory(e.name, d, 4), prevSt = hist[0] && hist[0].st, liveSets = e.wu || e.neg ? [] : setsDone(e);
+  const liveSt = liveSets.length ? sessStats(e.name, liveSets) : null, lim = prevSt && prevSt.limit;
   const doneN = (e.sets || []).filter(s => s.done && (e.wu || !s.wu)).length, workN = (e.sets || []).filter(s => e.wu || !s.wu).length;
   let wk = 0; const rows = (e.sets || []).map((s, j) => {
     const k = s.wu ? -1 : wk++, prev = s.wu ? '워밍업' : last && last.sets[k] ? fmtSet(info.type, last.sets[k]) : '-';
+    const chal = !!(lim && !s.wu && k === lim.idx && !s.done);
     const shown = info.type === 'barbell' ? (s.w != null ? r2((s.w - bar) / 2) : '') : (s.w ?? '');
     const phW = info.type === 'barbell' ? (sg.w != null ? r2((sg.w - bar) / 2) : '') : (sg.w ?? '');
     return `<div class="setrow ${s.done ? 'done' : ''} ${s.wu ? 'wu' : ''}">
-      <span class="sn">${s.wu ? 'W' : k + 1}${s.done && s.rir != null ? `<button class="rirtag" data-act="rirClr" data-v="${i}:${j}" aria-label="여유 횟수 다시 선택">여유${s.rir >= 3 ? '3+' : s.rir}</button>` : ''}</span><span class="prev">${prev}</span>
+      <span class="sn">${s.wu ? 'W' : k + 1}${s.done && s.rir != null ? `<button class="rirtag" data-act="rirClr" data-v="${i}:${j}" aria-label="여유 횟수 다시 선택">여유${s.rir >= 3 ? '3+' : s.rir}</button>` : ''}</span><span class="prev ${lim && !s.wu && k === lim.idx ? 'limp' : ''}">${prev}${lim && !s.wu && k === lim.idx ? ' ⚑' : ''}</span>
       ${T.input ? `<label class="cell"><input type="number" inputmode="decimal" step="0.25" value="${shown}" placeholder="${phW}" data-set="${i}:${j}:w" aria-label="${j + 1}세트 ${T.input} kg">${info.type === 'barbell' ? `<small data-sum="${i}:${j}">${s.w != null ? '합 ' + r1(s.w) : ''}</small>` : ''}</label>` : `<span class="cell na">–</span>`}
-      <label class="cell"><input type="number" inputmode="numeric" value="${s.r ?? ''}" placeholder="${sg.r ?? ''}" data-set="${i}:${j}:r" aria-label="${j + 1}세트 ${info.type === 'time' ? '초' : '회'}"></label>
+      <label class="cell ${chal ? 'chal' : ''}"><input type="number" inputmode="numeric" value="${s.r ?? ''}" placeholder="${chal ? lim.r + 1 : sg.r ?? ''}" data-set="${i}:${j}:r" aria-label="${j + 1}세트 ${info.type === 'time' ? '초' : '회'}${chal ? ` (지난번 한계 ${lim.r}, 도전 ${lim.r + 1})` : ''}">${chal ? `<small>도전 ${lim.r + 1}</small>` : ''}</label>
       <button class="chk ${s.done ? 'on' : ''}" data-act="setDone" data-v="${i}:${j}" aria-label="${j + 1}세트 완료">${ic('check', 18, 3)}</button></div>${s.done && s.rir == null && T.input && !s.wu ? `<div class="rirrow"><span class="sm muted">몇 회 더 할 수 있었나요?</span>${[0, 1, 2, 3].map(n => `<button class="chipbtn sm" data-act="rir" data-v="${i}:${j}:${n}">${n === 3 ? '3+' : n}</button>`).join('')}</div>` : ''}`;
   }).join('');
   const dp = S.delPick || [], dOn = dp.includes(i);
   return `<div class="card excard ${S.delMode && dOn ? 'delon' : ''}" data-ex="${i}">
     <div class="between"><div class="row g6 grow">${S.delMode ? `<button class="pickbox ${dOn ? 'on' : ''}" data-act="delPick" data-v="${i}" aria-pressed="${dOn}" aria-label="${esc(e.name)} 선택">${dOn ? ic('check', 16, 3) : ''}</button>` : `<button class="grip" aria-label="${esc(e.name)} 순서 옮기기 (끌기)">${ic('grip', 20, 2.4)}</button>`}<div class="col"><b class="lg">${e.wu ? '<span class="wubadge">워밍업</span>' : ''}${e.neg ? '<span class="wubadge neg">네거티브</span>' : ''}${esc(e.name)}</b><span class="muted sm">${T.label} · ${T.hint}${info.type === 'barbell' ? ` (${bar}kg)` : ''} · 휴식 ${fmtRest(restOf(e.name))}</span></div></div>
       <div class="row g4"><span class="pill">${doneN} / ${workN}</span><button class="iconbtn sm round acc" data-act="guide" data-v="${esc(e.name)}" aria-label="${esc(e.name)} 자세 보기">${ic('info', 18)}</button></div></div>
-    ${e.wu ? vWarmTip(e.name, sg, info) : ''}${e.neg ? vNegTip(e.name, info) : ''}
+    ${e.wu ? vWarmTip(e.name, sg, info) : ''}${e.neg ? vNegTip(e.name, info) : ''}${e.wu || e.neg ? '' : vLimit(e, i, d, hist, liveSt)}
     <div class="sethead"><span>세트</span><span>지난번</span><span>${T.input || ''}${T.input ? ' kg' : ''}</span><span>${info.type === 'time' ? '초' : '회'}</span><span></span></div>
     ${rows}
     <div class="between"><span class="col g2"><span class="sm ${sg.up && !e.wu ? 'acc b' : 'muted'}">${e.wu ? '가볍게 근육과 관절을 깨우는 세트' : e.neg ? '네거티브 세트 · 무게 추천과 \'지난번\' 계산에서 빠져요' : esc(sg.text)}</span>${e.wu || e.neg || !T.input && info.type === 'time' ? '' : '<span class="sm muted tempo">템포: 내리기 2~3초 · 올리기 1초</span>'}</span>
@@ -545,6 +621,7 @@ function vGuide() {
     <div class="sec">동작</div><ol>${g[1].map(x => `<li>${esc(x)}</li>`).join('')}</ol>
     <div class="sec">자주 하는 실수</div><ul>${g[2].map(x => `<li>${esc(x)}</li>`).join('')}</ul>
     <div class="sec">대체 종목</div><div>${esc(g[3])}</div>` : '<div class="muted">직접 만든 종목입니다.</div>'}
+    ${vLimitHist(e.name)}
     <a class="btn" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.name + ' 자세')}" target="_blank" rel="noopener">▶ 시범 영상 보기</a>
   </div></div>`;
 }
@@ -954,7 +1031,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v60 (12/15)</div>
+    <div class="muted sm">앱 버전 v61 (12/15)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
