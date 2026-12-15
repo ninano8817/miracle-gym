@@ -280,7 +280,7 @@ function vLimit(e, i, d, hist, liveSt) {
 function vLimitHist(name) {
   const hist = exHistory(name, '9999-12-31', 8); if (!hist.length) return '';
   const unit = hist[0].st.type === 'time' ? '초' : '회';
-  return `<div class="sec">한계 기록</div><div class="lhist">${hist.map(h => `<div class="lrow"><span class="muted sm">${h.date.slice(5).replace('-', '/')}</span>
+  return `<div class="sec">한계 기록</div><div class="lhist">${hist.map(h => `<div class="lhrow"><span class="muted sm">${h.date.slice(5).replace('-', '/')}</span>
     <span class="sm">${h.st.work != null && h.st.type !== 'time' ? `${h.st.type === 'assist' ? '보조 ' : ''}${r1(h.st.work)} · ` : ''}한계 ${limitTxt(h.st)} · 총 ${h.st.total}${unit}${h.st.e1 ? ` · 1RM≈${r1(h.st.e1)}` : ''}</span>
     ${h.cmp ? `<span class="lres ${CMP[h.cmp][1]}">${CMP[h.cmp][0]}</span>` : '<span></span>'}</div>`).join('')}</div>`;
 }
@@ -1031,7 +1031,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v61 (12/15)</div>
+    <div class="muted sm">앱 버전 v62 (12/15)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
