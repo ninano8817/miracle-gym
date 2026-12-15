@@ -266,6 +266,8 @@ function limitCoach(name, hist) {
 }
 function vLimit(e, i, d, hist, liveSt) {
   const prev = hist[0] && hist[0].st; if (!prev && !liveSt) return '';
+  // 첫 기록: 오늘이 기준이 됨
+  if (!prev) return `<div class="limitbox"><div class="row g4 wrap"><span class="lbadge ok">${ic('flag', 13, 2.4)} 첫 기록 · 오늘이 기준</span><span class="lbadge mid">오늘 총 ${liveSt.total}${liveSt.type === 'time' ? '초' : '회'}</span>${liveSt.limit ? `<span class="lbadge">한계 ${limitTxt(liveSt)}</span>` : ''}</div></div>`;
   const chips = [];
   if (prev) {
     chips.push(`<span class="lbadge ${prev.limit ? '' : 'ok'}" title="지난번 한계 지점">${ic('flag', 13, 2.4)} 한계 ${limitTxt(prev)}</span>`);
@@ -1036,7 +1038,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v64 (12/15)</div>
+    <div class="muted sm">앱 버전 v65 (12/15)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
