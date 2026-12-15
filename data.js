@@ -44,6 +44,8 @@ export const EXERCISES = [
     g: ['어깨 전체 · 삼두', ['벤치를 세워 바가 얼굴 앞을 지나게', '턱 높이에서 시작해 머리 위로 밀기', '팔이 거의 펴지면 천천히 내리기'], ['허리를 크게 젖힘', '바를 목 뒤로 내림'], '덤벨 숄더프레스'] },
   { name: '밀리터리 프레스', en: 'seated military press ez bar overhead press', alias: '오버헤드 프레스 OHP EZ바 이지바 시티드 숄더프레스', part: '어깨', type: 'barbell', bar: 7, gym: true, reps: '8-12', img: 'Seated_Barbell_Military_Press',
     g: ['어깨 전체 · 삼두', ['벤치에 앉아 등을 등받이에 붙이기', '쇄골 높이에서 바를 잡고 머리 위로 밀기', '팔이 거의 펴지면 턱 높이까지 천천히 내리기'], ['허리를 크게 젖힘', '바를 목 뒤로 내림', '반동으로 밀기'], '스미스 숄더프레스'] },
+  { name: '머신 숄더프레스', en: 'machine shoulder press seated', alias: '숄더프레스 숄더 프레스 머신숄더', part: '어깨', type: 'machine', gym: false, co: true, reps: '8-12', img: 'Machine_Shoulder_Military_Press',
+    g: ['어깨 전체 · 삼두', ['손잡이가 어깨 높이에 오게 시트 맞추기', '등을 패드에 붙이고 코어 잡기', '머리 위로 밀어 올리되 팔꿈치는 끝까지 잠그지 않기', '2~3초 동안 어깨 높이까지 천천히 내리기'], ['허리를 젖혀 가슴으로 밀기', '반동으로 튕기기'], '덤벨 숄더프레스 · 스미스 숄더프레스'] },
   { name: '덤벨 숄더프레스', en: 'dumbbell shoulder press', alias: '덤벨숄더', part: '어깨', type: 'dumbbell', gym: true, reps: '8-12', img: 'Dumbbell_Shoulder_Press',
     g: ['어깨 · 삼두', ['덤벨을 귀 옆에서 시작', '머리 위로 밀어 올리기', '귀 높이까지 천천히 내리기'], ['허리 젖힘', '반동 사용'], '스미스 숄더프레스'] },
   { name: '업라이트 로우', en: 'upright row barbell ez bar wide grip', alias: '업라이트로우 바벨 업라이트 와이드 업라이트', part: '어깨', type: 'barbell', gym: true, reps: '10-12', img: 'Upright_Barbell_Row',

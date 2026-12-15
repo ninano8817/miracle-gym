@@ -73,12 +73,17 @@ function hlName(name, hl) { return [...name].map((ch, i) => hl.has(i) ? `<b clas
 const settings = () => Object.assign(clone(DEFAULT_SETTINGS), S.docs.settings || {});
 const getDay = d => S.docs['day:' + d] || { meals: [], ex: [], cardio: [] };
 const getHealth = d => S.docs['health:' + d] || {};
-function allExercises() { return EXERCISES.concat((settings().customEx || []).map(e => Object.assign({ gym: true, reps: '8-12', g: null }, e))); }
+// 내가 만든 종목: 기본 종목과 이름이 같거나 이름이 바뀐 종목은 무시 (기본 종목이 우선)
+const BUILTIN = new Set(EXERCISES.map(e => e.name));
+function allExercises() { return EXERCISES.concat((settings().customEx || []).filter(e => !BUILTIN.has(e.name) && !RENAMED[e.name]).map(e => Object.assign({ gym: true, reps: '8-12', g: null, mine: true }, e))); }
 // 이름이 바뀐 종목: 예전 기록도 새 이름으로 읽음 (불러올 때 한 번 일괄 변환)
-const RENAMED = { '사이드 레터럴 레이즈': '레터럴 레이즈 0°', '벤트오버 레터럴 레이즈': '레터럴 레이즈 90°' };
+const RENAMED = { '사이드 레터럴 레이즈': '레터럴 레이즈 0°', '벤트오버 레터럴 레이즈': '레터럴 레이즈 90°', '숄더프레스': '머신 숄더프레스' };
 function migrateNames() {
   Object.keys(S.docs).filter(k => k.startsWith('day:')).forEach(k => { const d = S.docs[k];
     if (d && Array.isArray(d.ex) && d.ex.some(e => RENAMED[e.name])) setDoc(k, Object.assign({}, d, { ex: d.ex.map(e => RENAMED[e.name] ? Object.assign({}, e, { name: RENAMED[e.name] }) : e) })); });
+  // 기본 종목과 겹치거나 이름이 바뀐 '내 종목' 정의 정리
+  const st = S.docs.settings, cx = st && st.customEx;
+  if (Array.isArray(cx) && cx.some(e => BUILTIN.has(e.name) || RENAMED[e.name])) setDoc('settings', Object.assign({}, st, { customEx: cx.filter(e => !BUILTIN.has(e.name) && !RENAMED[e.name]) }));
 }
 function exInfo(name) { name = RENAMED[name] || name; return allExercises().find(e => e.name === name) || { name, part: '기타', type: 'dumbbell', reps: '8-12' }; }
 
@@ -596,8 +601,8 @@ function vSearch() {
   <div class="sec">${q ? `검색 결과 ${res.length}` : S.part === '전체' ? '전체 종목' : S.part}</div>
   <div class="list">${res.map(({ e, m }) => { const ls = lastSession(e.name, today()); return `<div class="lrow">
       <button class="thumb" data-act="guide" data-v="${esc(e.name)}" aria-label="${esc(e.name)} 설명 보기">${e.img ? `<img src="img/${e.img}_0.jpg" alt="" loading="lazy">` : `<span class="ph">${ic('gym', 20)}</span>`}<i>${ic('info', 12, 2.6)}</i></button>
-      <button class="lmain" data-act="pickEx" data-v="${esc(e.name)}" aria-pressed="${pick.includes(e.name)}"><span class="col f1"><span>${hlName(e.name, m.hl)}${e.gym && e.co ? ' <span class="tag co">단지·회사</span>' : e.gym ? '' : e.co ? ' <span class="tag co">회사 헬스장</span>' : ' <span class="tag">헬스장에 없음</span>'}</span><span class="muted sm">${e.part} · ${(TYPES[e.type] || {}).label || ''} · ${ls ? `지난번 ${fmtSet(e.type, ls.sets[0])}` : '처음 하는 종목'}</span></span>
-      <span class="pickbox ${pick.includes(e.name) ? 'on' : ''}">${pick.includes(e.name) ? pick.indexOf(e.name) + 1 : ''}</span></button></div>`; }).join('') || `<div class="muted pad">검색 결과가 없습니다.</div>`}</div>
+      <button class="lmain" data-act="pickEx" data-v="${esc(e.name)}" aria-pressed="${pick.includes(e.name)}"><span class="col f1"><span>${hlName(e.name, m.hl)}${e.mine ? ' <span class="tag mine">내 종목</span>' : ''}${e.mine ? '' : e.gym && e.co ? ' <span class="tag co">단지·회사</span>' : e.gym ? '' : e.co ? ' <span class="tag co">회사 헬스장</span>' : ' <span class="tag">헬스장에 없음</span>'}</span><span class="muted sm">${e.part} · ${(TYPES[e.type] || {}).label || ''} · ${ls ? `지난번 ${fmtSet(e.type, ls.sets[0])}` : '처음 하는 종목'}</span></span>
+      <span class="pickbox ${pick.includes(e.name) ? 'on' : ''}">${pick.includes(e.name) ? pick.indexOf(e.name) + 1 : ''}</span></button>${e.mine ? `<button class="iconbtn sm" data-act="customDel" data-v="${esc(e.name)}" aria-label="${esc(e.name)} (내가 만든 종목) 삭제">${ic('trash', 16)}</button>` : ''}</div>`; }).join('') || `<div class="muted pad">검색 결과가 없습니다.</div>`}</div>
   ${pick.length ? `<div class="pickbar"><div class="col f1 mn"><b class="sm">${pick.length}개 선택${S.searchWu ? ' · 워밍업' : ''}</b><span class="muted sm ell">${pick.map(esc).join(' · ')}</span></div>
     <button class="btn sm" data-act="pickClear">선택 초기화</button><button class="btn pri sm" data-act="pickAdd">${pick.length}개 추가</button></div>` : ''}</div>
   <div class="card col">
@@ -1031,7 +1036,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v63 (12/15)</div>
+    <div class="muted sm">앱 버전 v64 (12/15)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
@@ -1124,6 +1129,7 @@ document.addEventListener('click', async ev => {
     case 'searchMode': S.searchWu = v === 'wu'; patch('exRes', vSearch); document.querySelectorAll('[data-act=searchMode]').forEach(b => b.classList.toggle('on', (b.dataset.v === 'wu') === S.searchWu)); break;
     case 'newEx': {
       const name = document.getElementById('newExName').value.trim(); if (!name) { toast('종목 이름을 입력하세요'); break; }
+      if (BUILTIN.has(name) || RENAMED[name]) { const nm = RENAMED[name] || name; toast(`'${nm}'은(는) 이미 있는 종목이라 그대로 추가했어요`); addExercise(nm); break; }
       const ex = { name, part: document.getElementById('newExPart').value, type: document.getElementById('newExType').value, mine: true };
       mutateSettings(s => { s.customEx = (s.customEx || []).filter(x => x.name !== name).concat([ex]); }); addExercise(name); break;
     }
@@ -1145,6 +1151,8 @@ document.addEventListener('click', async ev => {
     case 'delCancel': S.delMode = false; S.delPick = []; S._keepScroll = true; render(); break;
     case 'delGo': { const p = S.delPick || []; if (!p.length || !confirmBox(el, `${p.length}개 종목을 삭제할까요?`)) break;
       S.delMode = false; S.delPick = []; S._keepScroll = true; mutateDay(S.sel, d => { d.ex = d.ex.filter((_, i) => !p.includes(i)); }); toast(`${p.length}개 종목 삭제`); break; }
+    case 'customDel': { if (!confirmBox(el, `'${v}' 종목을 목록에서 삭제할까요? (지난 기록은 남아요)`)) break;
+      S.pick = (S.pick || []).filter(x => x !== v); S._keepScroll = true; mutateSettings(s => { s.customEx = (s.customEx || []).filter(x => x.name !== v); }); toast(`${v} 삭제`); break; }
     case 'exDel': if (confirmBox(el, '이 종목을 삭제할까요?')) mutateDay(S.sel, d => { d.ex.splice(+v, 1); }); break;
     case 'cardioAdd': { const min = num(document.getElementById('cMin').value), km = num(document.getElementById('cKm').value); if (!min && !km) { toast('시간이나 거리를 입력하세요'); break; } mutateDay(S.sel, d => d.cardio.push({ type: document.getElementById('cType').value, min, km })); break; }
     case 'cardioDel': mutateDay(S.sel, d => d.cardio.splice(+v, 1)); break;
