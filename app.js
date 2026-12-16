@@ -849,18 +849,20 @@ function vInbody() {
   const L = ibList(), last = L[L.length - 1], prev = L[L.length - 2], first = L[0], pbf = x => x.w && x.fm != null ? x.fm / x.w * 100 : null;
   const dl = (a, b, u, good) => a == null || b == null ? '' : (() => { const v = a - b; return `<span class="sm ${Math.abs(v) < 0.05 ? 'muted' : (v > 0) === good ? 'acc' : 'warnt'}">${v > 0 ? '+' : ''}${r1(v)}${u}</span>`; })();
   const cell = (lab, v, u, pv, fv, good) => `<div class="col g2"><span class="muted sm">${lab}</span><b class="lg">${v != null ? r1(v) : '–'}<small class="muted"> ${u}</small></b>${prev ? `<span class="sm muted">직전 대비 ${dl(v, pv, u === '%' ? '%p' : u, good) || '–'}</span>` : ''}${L.length > 2 ? `<span class="sm muted">처음 대비 ${dl(v, fv, u === '%' ? '%p' : u, good) || '–'}</span>` : ''}</div>`;
+  // 입력 중 화면이 다시 그려져도(다른 앱 다녀오기 등) 값이 지워지지 않도록 S.ibDraft에 보관
+  const dr = S.ibDraft || (S.ibDraft = { ibD: today() }), dv = k => esc(dr[k] ?? '');
   const form = S.ibForm ? `<div class="ibform">
-      <label class="field"><span>측정일</span><input type="date" id="ibD" value="${today()}"></label>
-      <label class="field"><span>체중 kg</span><input type="number" step="0.1" inputmode="decimal" id="ibW" placeholder="75.9"></label>
-      <label class="field"><span>골격근량 kg</span><input type="number" step="0.1" inputmode="decimal" id="ibS" placeholder="34.4"></label>
-      <label class="field"><span>체지방량 kg</span><input type="number" step="0.1" inputmode="decimal" id="ibF" placeholder="15.9"></label>
+      <label class="field"><span>측정일</span><input type="date" id="ibD" value="${dv('ibD')}"></label>
+      <label class="field"><span>체중 kg</span><input type="number" step="0.1" inputmode="decimal" id="ibW" value="${dv('ibW')}" placeholder="75.9"></label>
+      <label class="field"><span>골격근량 kg</span><input type="number" step="0.1" inputmode="decimal" id="ibS" value="${dv('ibS')}" placeholder="34.4"></label>
+      <label class="field"><span>체지방량 kg</span><input type="number" step="0.1" inputmode="decimal" id="ibF" value="${dv('ibF')}" placeholder="15.9"></label>
       <div class="row g6" style="grid-column:1/-1"><button class="btn" data-act="ibForm">취소</button><button class="btn pri f1" data-act="ibSave">저장</button></div></div>` : '';
   return `<div class="card col">
     <div class="between"><b>인바디 기록</b>${S.ibForm ? '' : `<button class="chipbtn" data-act="ibForm">+ 측정 추가</button>`}</div>
     ${last ? `<span class="muted sm">${fmtDate(last.d)} 측정${L.length > 1 ? ` · 총 ${L.length}회` : ''}</span>
     <div class="grid2 g6">${cell('골격근량', last.smm, 'kg', prev && prev.smm, first.smm, true)}${cell('체지방량', last.fm, 'kg', prev && prev.fm, first.fm, false)}${cell('체지방률', pbf(last), '%', prev && pbf(prev), pbf(first), false)}${cell('체중', last.w, 'kg', prev && prev.w, first.w, false)}</div>
     <div class="note">목표: 골격근량 35kg 이상 · 체지방량 11kg 이하. 4주마다 아침 공복, 같은 조건으로 재세요.</div>
-    ${L.length > 1 ? `<div class="ptable"><table><thead><tr><th>측정일</th><th>체중</th><th>골격근</th><th>체지방</th><th>%</th><th></th></tr></thead><tbody>${L.slice().reverse().map(x => `<tr><td>${md(x.d)}</td><td>${r1(x.w)}</td><td>${r1(x.smm)}</td><td>${r1(x.fm)}</td><td>${pbf(x) != null ? r1(pbf(x)) : '–'}</td><td><button class="xbtn" data-act="ibDel" data-v="${x.d}" aria-label="${md(x.d)} 기록 삭제">×</button></td></tr>`).join('')}</tbody></table></div>` : `<button class="linkbtn" data-act="ibDel" data-v="${last.d}">이 기록 삭제</button>`}`
+    ${L.length > 1 ? `<div class="ptable"><table><thead><tr><th>측정일</th><th>체중</th><th>골격근</th><th>체지방</th><th>%</th><th></th></tr></thead><tbody>${L.slice().reverse().map(x => `<tr data-act="ibEdit" data-v="${x.d}" class="tap"><td>${md(x.d)}</td><td>${x.w ? r1(x.w) : '–'}</td><td>${x.smm ? r1(x.smm) : '–'}</td><td>${x.fm ? r1(x.fm) : '–'}</td><td>${pbf(x) != null ? r1(pbf(x)) : '–'}</td><td><button class="xbtn" data-act="ibDel" data-v="${x.d}" aria-label="${md(x.d)} 기록 삭제">×</button></td></tr>`).join('')}</tbody></table></div>` : `<button class="linkbtn" data-act="ibDel" data-v="${last.d}">이 기록 삭제</button>`}`
     : `<span class="muted sm">인바디 결과의 체중 · 골격근량 · 체지방량을 4주마다 넣으면 근육과 지방 변화를 따로 볼 수 있어요.</span>`}
     ${form}
   </div>`;
@@ -1053,7 +1055,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v72 (12/16)</div>
+    <div class="muted sm">앱 버전 v73 (12/17)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
@@ -1117,10 +1119,13 @@ document.addEventListener('click', async ev => {
     case 'wRange': S.wRange = v; S.wSel = null; render(); break;
     case 'runShortcut': { const n = (settings().scName || '').trim() || SC_NAME; S.scWait = Date.now(); location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(n); setTimeout(requestRender, 300); break; }
     case 'cmpPast': S.cmpPast = S.cmpPast === false; render(); break;
-    case 'ibForm': S.ibForm = !S.ibForm; render(); break;
-    case 'ibSave': { const g = id => num(document.getElementById(id).value), d = document.getElementById('ibD').value || today(), x = { d, w: g('ibW'), smm: g('ibS'), fm: g('ibF') };
+    case 'ibForm': S.ibForm = !S.ibForm; S.ibDraft = null; render(); break;
+    case 'ibEdit': { const x = ibList().find(y => y.d === v); if (!x) break; S.ibForm = true; S.ibDraft = { ibD: x.d, ibW: x.w ?? '', ibS: x.smm ?? '', ibF: x.fm ?? '' }; render(); setTimeout(() => { const f = document.getElementById('ibW'); if (f) f.scrollIntoView({ block: 'center' }); }, 50); break; }
+    case 'ibSave': { const g = id => { const el2 = document.getElementById(id), raw = (el2 && el2.value) || (S.ibDraft && S.ibDraft[id]) || ''; return num(String(raw).replace(',', '.')); };
+      const d = document.getElementById('ibD').value || today(), x = { d, w: g('ibW'), smm: g('ibS'), fm: g('ibF') };
+      Object.keys(x).forEach(k => { if (x[k] == null) delete x[k]; });
       if (x.smm == null && x.fm == null) { toast('골격근량이나 체지방량을 넣어 주세요'); break; }
-      const L = ibList().filter(y => y.d !== d); L.push(x); setDoc('inbody', { list: L }); S.ibForm = false; render(); toast('인바디 기록을 저장했어요'); break; }
+      const L = ibList().filter(y => y.d !== d); L.push(x); setDoc('inbody', { list: L }); S.ibForm = false; S.ibDraft = null; render(); toast(x.w == null || x.smm == null ? '저장했어요 · 비어 있는 칸은 행을 눌러 고칠 수 있어요' : '인바디 기록을 저장했어요'); break; }
     case 'ibDel': { setDoc('inbody', { list: ibList().filter(y => y.d !== v) }); render(); toast('삭제했어요'); break; }
     case 'negToggle': mutateDay(S.sel, d => { const e = d.ex[+v]; if (e.neg) delete e.neg; else e.neg = true; }); break;
     case 'wMetric': S.wMetric = v; S.wSel = null; render(); break;
@@ -1220,6 +1225,7 @@ function patch(id, view) {
   const nx = t.content.getElementById(id); if (nx) cur.innerHTML = nx.innerHTML;
 }
 document.addEventListener('input', ev => {
+  if (/^ib[DWSF]$/.test(ev.target.id || '')) { (S.ibDraft = S.ibDraft || {})[ev.target.id] = ev.target.value; }
   const el = ev.target;
   if (el.id === 'exQ') { S.q = el.value; patch('exRes', vSearch); }
   if (el.id === 'foodQ') { S.fq = el.value; patch('foodRes', vFood); }
