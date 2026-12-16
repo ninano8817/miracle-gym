@@ -77,7 +77,7 @@ const getHealth = d => S.docs['health:' + d] || {};
 const BUILTIN = new Set(EXERCISES.map(e => e.name));
 function allExercises() { return EXERCISES.concat((settings().customEx || []).filter(e => !BUILTIN.has(e.name) && !RENAMED[e.name]).map(e => Object.assign({ gym: true, reps: '8-12', g: null, mine: true }, e))); }
 // 이름이 바뀐 종목: 예전 기록도 새 이름으로 읽음 (불러올 때 한 번 일괄 변환)
-const RENAMED = { '사이드 레터럴 레이즈': '레터럴 레이즈 0°', '벤트오버 레터럴 레이즈': '레터럴 레이즈 90°', '숄더프레스': '머신 숄더프레스' };
+const RENAMED = { '사이드 레터럴 레이즈': '레터럴 레이즈 0°', '벤트오버 레터럴 레이즈': '레터럴 레이즈 90°', '숄더프레스': '머신 숄더프레스', '와이드 풀다운 (플레이트)': '와이드 랫풀다운 (플레이트)' };
 function migrateNames() {
   Object.keys(S.docs).filter(k => k.startsWith('day:')).forEach(k => { const d = S.docs[k];
     if (d && Array.isArray(d.ex) && d.ex.some(e => RENAMED[e.name])) setDoc(k, Object.assign({}, d, { ex: d.ex.map(e => RENAMED[e.name] ? Object.assign({}, e, { name: RENAMED[e.name] }) : e) })); });
@@ -1052,7 +1052,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v67 (12/16)</div>
+    <div class="muted sm">앱 버전 v68 (12/16)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
