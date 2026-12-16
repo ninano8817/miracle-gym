@@ -77,7 +77,7 @@ const getHealth = d => S.docs['health:' + d] || {};
 const BUILTIN = new Set(EXERCISES.map(e => e.name));
 function allExercises() { return EXERCISES.concat((settings().customEx || []).filter(e => !BUILTIN.has(e.name) && !RENAMED[e.name]).map(e => Object.assign({ gym: true, reps: '8-12', g: null, mine: true }, e))); }
 // 이름이 바뀐 종목: 예전 기록도 새 이름으로 읽음 (불러올 때 한 번 일괄 변환)
-const RENAMED = { '사이드 레터럴 레이즈': '레터럴 레이즈 0°', '벤트오버 레터럴 레이즈': '레터럴 레이즈 90°', '숄더프레스': '머신 숄더프레스', '와이드 풀다운 (플레이트)': '와이드 랫풀다운 (플레이트)' };
+const RENAMED = { '사이드 레터럴 레이즈': '레터럴 레이즈 0°', '벤트오버 레터럴 레이즈': '레터럴 레이즈 90°', '숄더프레스': '머신 숄더프레스', '와이드 풀다운 (플레이트)': '와이드 랫풀다운 (플레이트)', '머신 로우 (플레이트)': '머신 로우 (플레이트 · 양팔)' };
 function migrateNames() {
   Object.keys(S.docs).filter(k => k.startsWith('day:')).forEach(k => { const d = S.docs[k];
     if (d && Array.isArray(d.ex) && d.ex.some(e => RENAMED[e.name])) setDoc(k, Object.assign({}, d, { ex: d.ex.map(e => RENAMED[e.name] ? Object.assign({}, e, { name: RENAMED[e.name] }) : e) })); });
@@ -306,13 +306,13 @@ function vLimitHist(name) {
 }
 
 // 복합 종목(여러 관절·큰 근육) = 긴 휴식, 고립 종목 = 짧은 휴식
-const COMPOUND = new Set(['벤치프레스', '체스트 프레스 (머신)', '인클라인 벤치프레스', '인클라인 덤벨 프레스', '덤벨 벤치프레스', '어시스트 딥스', '백스쿼트', '루마니안 데드리프트', '데드리프트', '불가리안 스플릿 스쿼트', '레그프레스', '시티드 레그프레스 (머신)', '런지', '맨몸 런지', '워킹 런지', '바벨 로우', '원암 덤벨 로우', '시티드 케이블 로우', '랫풀다운', '어시스트 풀업', '풀업', '밀리터리 프레스', '스미스 숄더프레스', '덤벨 숄더프레스', '오버헤드프레스', '힙 쓰러스트', '스미스 스쿼트']);
+const COMPOUND = new Set(['머신 로우 (플레이트 · 양팔)', '머신 로우 (플레이트 · 한팔)', '와이드 랫풀다운 (플레이트)', '머신 숄더프레스', '벤치프레스', '체스트 프레스 (머신)', '인클라인 벤치프레스', '인클라인 덤벨 프레스', '덤벨 벤치프레스', '어시스트 딥스', '백스쿼트', '루마니안 데드리프트', '데드리프트', '불가리안 스플릿 스쿼트', '레그프레스', '시티드 레그프레스 (머신)', '런지', '맨몸 런지', '워킹 런지', '바벨 로우', '원암 덤벨 로우', '시티드 케이블 로우', '랫풀다운', '어시스트 풀업', '풀업', '밀리터리 프레스', '스미스 숄더프레스', '덤벨 숄더프레스', '오버헤드프레스', '힙 쓰러스트', '스미스 스쿼트']);
 function isCompound(name) { const i = exInfo(name); return COMPOUND.has(name) || i.type === 'barbell' || i.type === 'smith'; }
 function restOf(name) { const st = settings(); return isCompound(name) ? (+st.restBig || 150) : (+st.restSmall || 75); }
 const fmtRest = s => s >= 60 ? `${Math.floor(s / 60)}:${pad(s % 60)}` : `${s}초`;
 function barOf(info) { return info && info.bar != null ? info.bar : settings().bar; }
 function fmtW(type, w, bar = settings().bar) { if (w == null) return ''; if (type === 'barbell') return `${r1(w)}kg(한쪽 ${r2((w - bar) / 2)})`; if (type === 'assist') return `보조 ${r1(w)}kg`; return `${r1(w)}kg`; }
-function fmtSet(type, s) { const w = +s.w || 0; if (type === 'body' || (!w && type !== 'assist')) return `${s.r ?? '-'}${type === 'time' ? '초' : '회'}`; return `${type === 'assist' ? '보조 ' : ''}${r1(w)}×${s.r ?? '-'}`; }
+function fmtSet(type, s) { if (s.rl != null || s.rr != null) return `${r1(+s.w || 0)}×${s.rl ?? '-'}/${s.rr ?? '-'}`; const w = +s.w || 0; if (type === 'body' || (!w && type !== 'assist')) return `${s.r ?? '-'}${type === 'time' ? '초' : '회'}`; return `${type === 'assist' ? '보조 ' : ''}${r1(w)}×${s.r ?? '-'}`; }
 
 /* ================= 렌더 ================= */
 const ICON = {
@@ -582,7 +582,7 @@ function exCard(e, i, d) {
     return `<div class="setrow ${s.done ? 'done' : ''} ${s.wu ? 'wu' : ''}">
       <span class="sn">${s.wu ? 'W' : k + 1}${s.done && s.rir != null ? `<button class="rirtag" data-act="rirClr" data-v="${i}:${j}" aria-label="여유 횟수 다시 선택">여유${s.rir >= 3 ? '3+' : s.rir}</button>` : ''}</span><span class="prev ${lim && !s.wu && k === lim.idx ? 'limp' : ''}">${prev}${lim && !s.wu && k === lim.idx ? ' ⚑' : ''}</span>
       ${T.input ? `<label class="cell"><input type="number" inputmode="decimal" step="0.25" value="${shown}" placeholder="${phW}" data-set="${i}:${j}:w" aria-label="${j + 1}세트 ${T.input} kg">${info.type === 'barbell' ? `<small data-sum="${i}:${j}">${s.w != null ? '합 ' + r1(s.w) : ''}</small>` : ''}</label>` : `<span class="cell na">–</span>`}
-      <label class="cell ${chal ? 'chal' : ''}"><input type="number" inputmode="numeric" value="${s.r ?? ''}" placeholder="${chal ? lim.r + 1 : sg.r ?? ''}" data-set="${i}:${j}:r" aria-label="${j + 1}세트 ${info.type === 'time' ? '초' : '회'}${chal ? ` (지난번 한계 ${lim.r}, 도전 ${lim.r + 1})` : ''}">${chal ? `<small>도전 ${lim.r + 1}</small>` : ''}</label>
+      ${info.uni ? `<span class="cell uni">${['rl', 'rr'].map((k, x) => `<label><input type="number" inputmode="numeric" value="${s[k] ?? ''}" placeholder="${chal ? lim.r + 1 : sg.r ?? ''}" data-set="${i}:${j}:${k}" aria-label="${j + 1}세트 ${x ? '오른팔' : '왼팔'} 회"><small>${x ? '오' : '왼'}</small></label>`).join('')}</span>` : `<label class="cell ${chal ? 'chal' : ''}"><input type="number" inputmode="numeric" value="${s.r ?? ''}" placeholder="${chal ? lim.r + 1 : sg.r ?? ''}" data-set="${i}:${j}:r" aria-label="${j + 1}세트 ${info.type === 'time' ? '초' : '회'}${chal ? ` (지난번 한계 ${lim.r}, 도전 ${lim.r + 1})` : ''}">${chal ? `<small>도전 ${lim.r + 1}</small>` : ''}</label>`}
       <button class="chk ${s.done ? 'on' : ''}" data-act="setDone" data-v="${i}:${j}" aria-label="${j + 1}세트 완료">${ic('check', 18, 3)}</button></div>${s.done && s.rir == null && T.input && !s.wu ? `<div class="rirrow"><span class="sm muted">몇 회 더 할 수 있었나요?</span>${[0, 1, 2, 3].map(n => `<button class="chipbtn sm" data-act="rir" data-v="${i}:${j}:${n}">${n === 3 ? '3+' : n}</button>`).join('')}</div>` : ''}`;
   }).join('');
   const dp = S.delPick || [], dOn = dp.includes(i);
@@ -590,7 +590,7 @@ function exCard(e, i, d) {
     <div class="between"><div class="row g6 grow">${S.delMode ? `<button class="pickbox ${dOn ? 'on' : ''}" data-act="delPick" data-v="${i}" aria-pressed="${dOn}" aria-label="${esc(e.name)} 선택">${dOn ? ic('check', 16, 3) : ''}</button>` : `<button class="grip" aria-label="${esc(e.name)} 순서 옮기기 (끌기)">${ic('grip', 20, 2.4)}</button>`}<div class="col"><b class="lg">${e.wu ? '<span class="wubadge">워밍업</span>' : ''}${e.neg ? '<span class="wubadge neg">네거티브</span>' : ''}${esc(e.name)}</b><span class="muted sm">${T.label} · ${T.hint}${info.type === 'barbell' ? ` (${bar}kg)` : ''} · 휴식 ${fmtRest(restOf(e.name))}</span></div></div>
       <div class="row g4"><span class="pill">${doneN} / ${workN}</span><button class="iconbtn sm round acc" data-act="guide" data-v="${esc(e.name)}" aria-label="${esc(e.name)} 자세 보기">${ic('info', 18)}</button></div></div>
     ${e.wu ? vWarmTip(e.name, sg, info) : ''}${e.neg ? vNegTip(e.name, info) : ''}${e.wu || e.neg ? '' : vLimit(e, i, d, hist, liveSt)}
-    <div class="sethead"><span>세트</span><span>지난번</span><span>${T.input || ''}${T.input ? ' kg' : ''}</span><span>${info.type === 'time' ? '초' : '회'}</span><span></span></div>
+    <div class="sethead"><span>세트</span><span>지난번</span><span>${T.input || ''}${T.input ? ' kg' : ''}</span><span>${info.type === 'time' ? '초' : info.uni ? '회 (왼 / 오)' : '회'}</span><span></span></div>
     ${rows}
     <div class="between"><span class="col g2"><span class="sm ${sg.up && !e.wu ? 'acc b' : 'muted'}">${e.wu ? '가볍게 근육과 관절을 깨우는 세트' : e.neg ? '네거티브 세트 · 무게 추천과 \'지난번\' 계산에서 빠져요' : esc(sg.text)}</span>${e.wu || e.neg || !T.input && info.type === 'time' ? '' : '<span class="sm muted tempo">템포: 내리기 2~3초 · 올리기 1초</span>'}</span>
       <div class="row g4">${e.wu ? '' : `<button class="chipbtn sm ${e.neg ? 'on neg' : ''}" data-act="negToggle" data-v="${i}" aria-pressed="${!!e.neg}">네거티브</button>`}<button class="iconbtn sm" data-act="setDel" data-v="${i}" aria-label="세트 빼기">${ic('minus', 16, 2.4)}</button><button class="iconbtn sm" data-act="setAdd" data-v="${i}" aria-label="세트 추가">${ic('plus', 16, 2.4)}</button><button class="iconbtn sm" data-act="exDel" data-v="${i}" aria-label="종목 삭제">${ic('trash', 16)}</button></div></div>
@@ -1052,7 +1052,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v69 (12/16)</div>
+    <div class="muted sm">앱 버전 v70 (12/16)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
@@ -1153,7 +1153,7 @@ document.addEventListener('click', async ev => {
     case 'closeGuide': S.guide = null; render(); break;
     case 'setDone': {
       const [i, j] = v.split(':').map(Number); let started = false;
-      mutateDay(S.sel, d => { const e = d.ex[i], s = e.sets[j], sg = suggest(e.name, S.sel); s.done = !s.done; if (s.done) { if (s.r == null) s.r = sg.r; if (s.w == null && sg.w != null && !s.wu) s.w = sg.w; s.t = Date.now(); started = true; } });
+      mutateDay(S.sel, d => { const e = d.ex[i], s = e.sets[j], sg = suggest(e.name, S.sel); s.done = !s.done; if (s.done) { if (exInfo(e.name).uni) { if (s.rl == null) s.rl = s.rr ?? sg.r; if (s.rr == null) s.rr = s.rl; s.r = Math.min(s.rl ?? 0, s.rr ?? 0); } if (s.r == null) s.r = sg.r; if (s.w == null && sg.w != null && !s.wu) s.w = sg.w; s.t = Date.now(); started = true; } });
       if (started && S.sel === today()) { const e = getDay(S.sel).ex[i]; startTimer(e.sets[j].wu ? 60 : restOf(e.name)); } break;
     }
     case 'rir': { const [i, j, n] = v.split(':').map(Number); mutateDay(S.sel, d => { d.ex[i].sets[j].rir = n; }); break; }
@@ -1231,7 +1231,8 @@ document.addEventListener('change', ev => {
     const [i, j, k] = el.dataset.set.split(':'); let val = num(el.value);
     const d0 = getDay(S.sel), info = exInfo(d0.ex[+i].name);
     if (k === 'w' && val != null && info.type === 'barbell') { val = r2(barOf(info) + val * 2); const sm = document.querySelector(`[data-sum="${i}:${j}"]`); if (sm) sm.textContent = '합 ' + r1(val); }
-    mutateDayQuiet(S.sel, d => { const e = d.ex[+i]; e.sets[+j][k] = val; if (k === 'w' && val != null) e.sets.forEach((s, x) => { if (x > +j && s.w == null && !s.done) s.w = val; }); });
+    mutateDayQuiet(S.sel, d => { const e = d.ex[+i], st = e.sets[+j]; st[k] = val;
+      if (k === 'rl' || k === 'rr') { const v2 = [st.rl, st.rr].filter(x => x != null); st.r = v2.length ? Math.min(...v2) : null; } if (k === 'w' && val != null) e.sets.forEach((s, x) => { if (x > +j && s.w == null && !s.done) s.w = val; }); });
     return;
   }
   if (el.dataset.health) { const f = el.dataset.health, val = num(el.value); const h = Object.assign({}, getHealth(S.sel)); h[f] = val; h.src = 'manual'; S.editHealth = null; setDoc('health:' + S.sel, h); render(); return; }

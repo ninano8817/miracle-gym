@@ -143,6 +143,8 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .cell.chal input{border:2px solid var(--warn)}.cell.chal small{color:var(--warn);font-weight:800}.prev.limp{color:var(--warn);font-weight:800}.warnt{color:var(--warn)}
 .lhist{display:flex;flex-direction:column;gap:6px}.lhrow{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center}
 .tag.mine{color:#5b6ee1;background:color-mix(in srgb,#5b6ee1 14%,transparent)}
+.cell.uni{display:grid;grid-template-columns:1fr 1fr;gap:3px}.cell.uni label{position:relative;display:block}.cell.uni input{padding:0 1px 12px;line-height:20px;height:40px;text-align:center;font-weight:700;font-size:15px;width:100%}.cell.uni small{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:9.5px;color:var(--sub);pointer-events:none}
+.setrow:has(.cell.uni){grid-template-columns:28px minmax(0,.85fr) minmax(0,.9fr) minmax(0,1.25fr) 44px}.cell.uni input{font-size:14px;padding:0 0 12px}
 </style>
 </head>
 <body>
