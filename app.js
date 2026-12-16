@@ -787,7 +787,7 @@ function vFood() {
 // 체지방률 = 첫 기록 → 체중 목표 도달일에 goalFat%까지 직선.
 // 과거 감량 기록(2023) — 과거 시작일을 올해 시작일에 맞춰 같은 'Day'끼리 비교
 function past() {
-  const h = S.docs.past2023; if (!h || !h.w) return null; const st = settings(), ps = st.pastStart || h.start, off = diffDays(st.planStart, ps);
+  const h = S.docs.past2023; if (!h || !h.w || !settings().showPast) return null;   // 12-16: 기본 숨김 (데이터는 보관) const st = settings(), ps = st.pastStart || h.start, off = diffDays(st.planStart, ps);
   const at = (d, F) => { const v = (F ? h.f : h.w)[addDays(d, -off)]; return v == null ? null : +v; };
   const near = (d, F, n = 3) => { const v = []; for (let i = -n; i <= n; i++) { const x = at(addDays(d, i), F); if (x != null) v.push(x); } return avgOf(v); };
   const first = F => { const o = F ? h.f : h.w, k = Object.keys(o).sort().find(x => x >= ps); return k ? { d: k, v: +o[k] } : null; };
@@ -1024,8 +1024,9 @@ function vSettings() {
       <label class="field"><span>목표 체중 kg</span><input type="number" step="0.5" data-setting="goalW" value="${st.goalW}"></label>
       <label class="field"><span>주당 감량 목표 kg</span><input type="number" step="0.1" data-setting="rate" value="${st.rate}"></label>
       <label class="field"><span>목표 체지방률 %</span><input type="number" step="0.5" data-setting="goalFat" value="${st.goalFat}"></label>
-      ${S.docs.past2023 ? `<label class="field"><span>과거 비교 시작일 (= 올해 시작일)</span><input type="date" data-setting-text="pastStart" value="${st.pastStart || S.docs.past2023.start}"></label>` : ''}
+      ${S.docs.past2023 && st.showPast ? `<label class="field"><span>과거 비교 시작일 (= 올해 시작일)</span><input type="date" data-setting-text="pastStart" value="${st.pastStart || S.docs.past2023.start}"></label>` : ''}
     </div>
+    ${S.docs.past2023 ? `<label class="between toggle"><span class="col"><span>2023년 감량 비교선 보기</span><span class="sm muted">끄면 체중 그래프와 리포트에서 숨김 (데이터는 보관)</span></span><input type="checkbox" data-act="showPast" ${st.showPast ? 'checked' : ''}></label>` : ''}
     <label class="between toggle"><span class="col"><span>앱을 보는 동안 화면 켜짐 유지</span><span class="sm muted">${'wakeLock' in navigator ? (S.wake ? '지금 켜짐 유지 중' : '앱을 터치하면 적용됩니다') : '이 브라우저는 지원하지 않습니다 (iOS 16.4 이상 필요)'}</span></span><input type="checkbox" data-act="keepAwake" ${st.keepAwake !== false ? 'checked' : ''}></label>
   </div>
   <div class="card col">
@@ -1052,7 +1053,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v71 (12/16)</div>
+    <div class="muted sm">앱 버전 v72 (12/16)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
@@ -1226,6 +1227,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.dataset.act === 'gymOnly') { mutateSettings(s => { s.gymOnly = el.checked; }); return; }
+  if (el.dataset.act === 'showPast') { mutateSettings(s => { s.showPast = el.checked; }); return; }
   if (el.dataset.act === 'keepAwake') { mutateSettings(s => { s.keepAwake = el.checked; }); el.checked ? wakeOn() : wakeOff(); return; }
   if (el.dataset.set) {
     const [i, j, k] = el.dataset.set.split(':'); let val = num(el.value);
