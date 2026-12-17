@@ -17,6 +17,13 @@ const DEFAULT_SETTINGS = {
     post: [{ n: '프로틴 1스쿱', k: 120, p: 24, c: 3, f: 1.5 }],
   },
   customEx: [], customFoods: [],
+  // 영양제 (12-17 도착): from = 복용 시작일 (하나씩 1주 간격으로 추가), off = 사용 안 함
+  supps: [
+    { id: 'cre', n: '크레아틴', dose: '3g', when: '운동 후 · 쉬는 날도 매일', from: '2026-12-18' },
+    { id: 'vd', n: '비타민 D3', dose: '1알', when: '점심 식사 직후', from: '2026-12-18' },
+    { id: 'o3', n: '오메가3', dose: '1알', when: '점심 식사 직후', from: '2026-12-25' },
+    { id: 'mg', n: '마그네슘', dose: '2정 (첫 주 1정)', when: '자기 30~60분 전', from: '2027-01-01' },
+  ],
 };
 
 const S = {
@@ -155,6 +162,7 @@ function coachLog(n) {
     (day.ex || []).forEach(e => { const info = exInfo(e.name), ss = setsDone(e); if (ss.length) L.push(`${e.name}${e.neg ? '(네거티브)' : ''} ${ss.map(x => fmtSet(info.type, x)).join(' / ')}`); });
     (day.cardio || []).forEach(c => L.push(`${c.type} ${c.min ? c.min + '분' : ''}${c.km ? ' ' + c.km + 'km' : ''}`));
     if (day.rest) L.push('휴식일');
+    { const tk = day.supp || {}, sp = suppAll().filter(s => tk[s.id]).map(s => s.n); if (sp.length) L.push('영양제 ' + sp.join('·')); }
     out.push(`${d}(${DOW[parseD(d).getDay()]}) ` + (L.length ? L.join(' | ') : '기록 없음'));
   }
   const ib = ibList().filter(x => x.d >= addDays(today(), -n + 1)); ib.forEach(x => out.push(`인바디 ${x.d}: 체중 ${x.w ?? '-'} · 골격근량 ${x.smm ?? '-'} · 체지방량 ${x.fm ?? '-'}`));
@@ -382,6 +390,23 @@ function vAuth() {
 }
 
 /* ---------- 홈 ---------- */
+/* ---------- 오늘 영양제 ---------- */
+const suppAll = () => settings().supps || DEFAULT_SETTINGS.supps;
+const suppActive = d => suppAll().filter(s => !s.off && (!s.from || s.from <= d));
+function vSupp(d) {
+  const act = suppActive(d), next = suppAll().filter(s => !s.off && s.from && s.from > d).sort((x, y) => x.from < y.from ? -1 : 1)[0];
+  if (!act.length && !next) return '';
+  const taken = getDay(d).supp || {}, n = act.filter(s => taken[s.id]).length;
+  const ws = weekStart(d); let full = 0, days = 0;
+  for (let i = 0; i < 7; i++) { const dd = addDays(ws, i); if (dd > d) break; const a2 = suppActive(dd); if (!a2.length) continue; days++; const t2 = getDay(dd).supp || {}; if (a2.every(s => t2[s.id])) full++; }
+  return `<div class="card col">
+    <div class="between"><b>오늘 영양제</b><span class="sm ${act.length && n === act.length ? 'acc b' : 'muted'}">${act.length ? `${n} / ${act.length}` : ''}${days ? ` · 이번 주 ${full}/${days}일 다 챙김` : ''}</span></div>
+    ${act.map(s => `<button class="supprow ${taken[s.id] ? 'on' : ''}" data-act="suppToggle" data-v="${s.id}" aria-pressed="${!!taken[s.id]}">
+      <span class="dot ${taken[s.id] ? 'done' : 'empty'}">${taken[s.id] ? ic('check', 14, 3) : ''}</span>
+      <span class="col f1"><b>${esc(s.n)} <small class="muted">${esc(s.dose)}</small></b><span class="sm muted">${esc(s.when)}</span></span></button>`).join('')}
+    ${next ? `<span class="sm muted">${md(next.from)}부터 ${esc(next.n)} 추가 (하나씩 늘려야 문제가 생겨도 원인을 알 수 있어요)</span>` : ''}
+  </div>`;
+}
 function vHome() {
   const d = S.sel, day = getDay(d), h = getHealth(d), st = settings(), t = sumMeals(day);
   const lw = latestWeight(d), avg = avgWeight(d);
@@ -431,6 +456,7 @@ function vHome() {
     <div class="sm">${remP > 0 ? `${r0(remP)}g 남음${!(day.meals || []).some(m => m.slot === 'post') ? ` · 운동 후 프로틴 1스쿱이면 ${Math.max(0, r0(remP - 24))}g 남아요` : ''}` : '오늘 단백질 목표 달성'}</div>
   </div>
   <div class="card list">${rows}</div>
+  ${vSupp(d)}
   <div class="card dark col">
     <div class="between"><b>이번 주 부위별 세트</b><span class="sm soft">부족: ${weakest}</span></div>
     <div class="grid5 sm">${upper.map(p => `<div class="col g4"><span>${p} ${parts[p]}</span><div class="mini"><i class="${p === weakest ? 'warnbg' : ''}" style="width:${Math.max(4, parts[p] / maxSet * 100)}%"></i></div></div>`).join('')}</div>
@@ -1029,6 +1055,7 @@ function vSettings() {
       ${S.docs.past2023 && st.showPast ? `<label class="field"><span>과거 비교 시작일 (= 올해 시작일)</span><input type="date" data-setting-text="pastStart" value="${st.pastStart || S.docs.past2023.start}"></label>` : ''}
     </div>
     ${S.docs.past2023 ? `<label class="between toggle"><span class="col"><span>2023년 감량 비교선 보기</span><span class="sm muted">끄면 체중 그래프와 리포트에서 숨김 (데이터는 보관)</span></span><input type="checkbox" data-act="showPast" ${st.showPast ? 'checked' : ''}></label>` : ''}
+    <div class="col g4"><span>영양제 체크 (홈 화면)</span>${(st.supps || DEFAULT_SETTINGS.supps).map(x => `<label class="between toggle sm"><span>${esc(x.n)} <span class="muted">· ${md(x.from)}부터 · ${esc(x.when)}</span></span><input type="checkbox" data-act="suppOn" data-v="${x.id}" ${x.off ? '' : 'checked'}></label>`).join('')}</div>
     <label class="between toggle"><span class="col"><span>앱을 보는 동안 화면 켜짐 유지</span><span class="sm muted">${'wakeLock' in navigator ? (S.wake ? '지금 켜짐 유지 중' : '앱을 터치하면 적용됩니다') : '이 브라우저는 지원하지 않습니다 (iOS 16.4 이상 필요)'}</span></span><input type="checkbox" data-act="keepAwake" ${st.keepAwake !== false ? 'checked' : ''}></label>
   </div>
   <div class="card col">
@@ -1055,7 +1082,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v73 (12/17)</div>
+    <div class="muted sm">앱 버전 v74 (12/17)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
@@ -1173,6 +1200,7 @@ document.addEventListener('click', async ev => {
     case 'delCancel': S.delMode = false; S.delPick = []; S._keepScroll = true; render(); break;
     case 'delGo': { const p = S.delPick || []; if (!p.length || !confirmBox(el, `${p.length}개 종목을 삭제할까요?`)) break;
       S.delMode = false; S.delPick = []; S._keepScroll = true; mutateDay(S.sel, d => { d.ex = d.ex.filter((_, i) => !p.includes(i)); }); toast(`${p.length}개 종목 삭제`); break; }
+    case 'suppToggle': mutateDay(S.sel, dd => { dd.supp = dd.supp || {}; dd.supp[v] = !dd.supp[v]; if (!dd.supp[v]) delete dd.supp[v]; }); break;
     case 'customDel': { if (!confirmBox(el, `'${v}' 종목을 목록에서 삭제할까요? (지난 기록은 남아요)`)) break;
       S.pick = (S.pick || []).filter(x => x !== v); S._keepScroll = true; mutateSettings(s => { s.customEx = (s.customEx || []).filter(x => x.name !== v); }); toast(`${v} 삭제`); break; }
     case 'exDel': if (confirmBox(el, '이 종목을 삭제할까요?')) mutateDay(S.sel, d => { d.ex.splice(+v, 1); }); break;
@@ -1233,6 +1261,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.dataset.act === 'gymOnly') { mutateSettings(s => { s.gymOnly = el.checked; }); return; }
+  if (el.dataset.act === 'suppOn') { mutateSettings(s => { s.supps = (s.supps || DEFAULT_SETTINGS.supps).map(x => x.id === el.dataset.v ? Object.assign({}, x, { off: !el.checked }) : x); }); return; }
   if (el.dataset.act === 'showPast') { mutateSettings(s => { s.showPast = el.checked; }); return; }
   if (el.dataset.act === 'keepAwake') { mutateSettings(s => { s.keepAwake = el.checked; }); el.checked ? wakeOn() : wakeOff(); return; }
   if (el.dataset.set) {
