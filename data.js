@@ -48,7 +48,7 @@ export const EXERCISES = [
     g: ['어깨 전체 · 삼두', ['손잡이가 어깨 높이에 오게 시트 맞추기', '등을 패드에 붙이고 코어 잡기', '머리 위로 밀어 올리되 팔꿈치는 끝까지 잠그지 않기', '2~3초 동안 어깨 높이까지 천천히 내리기'], ['허리를 젖혀 가슴으로 밀기', '반동으로 튕기기'], '덤벨 숄더프레스 · 스미스 숄더프레스'] },
   { name: '덤벨 숄더프레스', en: 'dumbbell shoulder press', alias: '덤벨숄더', part: '어깨', type: 'dumbbell', gym: true, reps: '8-12', img: 'Dumbbell_Shoulder_Press',
     g: ['어깨 · 삼두', ['덤벨을 귀 옆에서 시작', '머리 위로 밀어 올리기', '귀 높이까지 천천히 내리기'], ['허리 젖힘', '반동 사용'], '스미스 숄더프레스'] },
-  { name: '업라이트 로우', en: 'upright row barbell ez bar wide grip', alias: '업라이트로우 바벨 업라이트 와이드 업라이트', part: '어깨', type: 'barbell', gym: true, reps: '10-12', img: 'Upright_Barbell_Row',
+  { name: '업라이트 로우', en: 'upright row barbell ez bar wide grip', alias: '업라이트로우 바벨 업라이트 와이드 업라이트', part: '어깨', type: 'barbell', gym: true, bar: 7, reps: '10-12', img: 'Upright_Barbell_Row',
     g: ['측면 어깨 · 승모', ['바벨(또는 EZ바)을 어깨너비보다 조금 넓게 잡기', '팔꿈치가 손보다 먼저 올라간다는 느낌으로 당기기', '팔꿈치가 어깨 높이에 오면 멈추기 (바는 가슴 아래~명치)', '2초 동안 천천히 내리기'], ['좁은 그립으로 턱까지 끌어올리기 (어깨 집힘)', '상체 반동', '손목이 꺾일 만큼 무거운 무게'], '레터럴 레이즈 0°'] },
   { name: '레터럴 레이즈 0°', en: 'side lateral raise standing', alias: '사이드 레터럴 레이즈 사레레 레터럴 0도 서서', part: '어깨', type: 'dumbbell', gym: true, reps: '12-15', img: 'Side_Lateral_Raise',
     g: ['측면 어깨 (상체 0°, 똑바로 서서)', ['상체를 세우고 덤벨을 허벅지 옆에', '팔꿈치를 살짝 굽혀 고정, 새끼손가락이 살짝 위', '옆으로 어깨 높이까지 들기', '2~3초 동안 천천히 내리기'], ['승모근으로 으쓱', '몸을 흔드는 반동'], '케이블이 없으면 한 팔씩'] },

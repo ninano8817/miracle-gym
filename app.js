@@ -91,6 +91,13 @@ function migrateNames() {
   // 기본 종목과 겹치거나 이름이 바뀐 '내 종목' 정의 정리
   const st = S.docs.settings, cx = st && st.customEx;
   if (Array.isArray(cx) && cx.some(e => BUILTIN.has(e.name) || RENAMED[e.name])) setDoc('settings', Object.assign({}, st, { customEx: cx.filter(e => !BUILTIN.has(e.name) && !RENAMED[e.name]) }));
+  // 12-19: 업라이트 로우 바 무게 10 → 7kg. 이전 기록은 '한쪽 원판 × 2 + 10'으로 저장됐으므로 3kg 빼서 실제 합계로 보정 (한 번만)
+  const st2 = S.docs.settings || {};
+  if (!(st2.mig || {}).urBar7) {
+    Object.keys(S.docs).filter(k => k.startsWith('day:')).forEach(k => { const d = S.docs[k];
+      if (d && Array.isArray(d.ex) && d.ex.some(e => e.name === '업라이트 로우')) setDoc(k, Object.assign({}, d, { ex: d.ex.map(e => e.name !== '업라이트 로우' ? e : Object.assign({}, e, { sets: e.sets.map(x => x.w != null && x.w >= 10 ? Object.assign({}, x, { w: Math.round((x.w - 3) * 100) / 100 }) : x) })) })); });
+    setDoc('settings', Object.assign({}, S.docs.settings || {}, { mig: Object.assign({}, st2.mig, { urBar7: true }) }));
+  }
 }
 function exInfo(name) { name = RENAMED[name] || name; return allExercises().find(e => e.name === name) || { name, part: '기타', type: 'dumbbell', reps: '8-12' }; }
 
@@ -1082,7 +1089,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v74 (12/17)</div>
+    <div class="muted sm">앱 버전 v75 (12/19)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
