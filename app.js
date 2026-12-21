@@ -1069,6 +1069,11 @@ function vSettings() {
     <label class="between toggle"><span class="col"><span>앱을 보는 동안 화면 켜짐 유지</span><span class="sm muted">${'wakeLock' in navigator ? (S.wake ? '지금 켜짐 유지 중' : '앱을 터치하면 적용됩니다') : '이 브라우저는 지원하지 않습니다 (iOS 16.4 이상 필요)'}</span></span><input type="checkbox" data-act="keepAwake" ${st.keepAwake !== false ? 'checked' : ''}></label>
   </div>
   <div class="card col">
+    <b>빠진 건강 기록 채우기</b>
+    <span class="sm muted">일자별 체중·체지방률·걸음·활동 열량 파일(.json)을 올리면 <b>비어 있는 칸만</b> 채웁니다. 이미 있는 값은 바꾸지 않습니다.</span>
+    <label class="btn"><input type="file" accept=".json,application/json" data-act="healthFill" hidden>파일 선택</label>
+  </div>
+  <div class="card col">
     <b>아이폰 건강 데이터 자동 수집</b>
     <label class="field"><span>홈 '불러오기' 버튼이 실행할 단축어 이름 (단축어 앱의 이름과 똑같이)</span><input type="text" data-setting-text="scName" value="${esc(st.scName || SC_NAME)}" autocomplete="off"></label>
     <span class="sm muted">단축어 앱에서 아래 순서로 한 번만 만들어 두면, 매일 자동으로 체중·걸음이 들어옵니다.</span>
@@ -1092,7 +1097,7 @@ function vSettings() {
   <div class="card col">
     <b>계정</b><span class="muted sm">${esc(S.user.email)}</span>
     <div class="row g6"><button class="btn" data-act="exportData">백업 복사(JSON)</button><button class="btn" data-act="logout">로그아웃</button></div>
-    <div class="muted sm">앱 버전 v77 (12/21)</div>
+    <div class="muted sm">앱 버전 v78 (12/21)</div>
   </div><div style="height:40px"></div></div>`;
 }
 
@@ -1271,6 +1276,20 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.dataset.act === 'gymOnly') { mutateSettings(s => { s.gymOnly = el.checked; }); return; }
+  if (el.dataset.act === 'healthFill') {
+    const f = el.files && el.files[0]; if (!f) return;
+    f.text().then(txt => {
+      let data; try { data = JSON.parse(txt); } catch (e) { toast('파일을 읽지 못했어요'); return; }
+      let days = 0, cells = 0;
+      Object.keys(data).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today()).forEach(d => {
+        const cur = Object.assign({}, getHealth(d)), add = data[d] || {}; let n = 0;
+        ['weight', 'fat', 'steps', 'active'].forEach(k => { const v = +add[k]; if (cur[k] == null && add[k] != null && isFinite(v)) { cur[k] = v; n++; } });
+        if (n) { if (!cur.src) cur.src = 'import'; setDoc('health:' + d, cur); days++; cells += n; }
+      });
+      el.value = ''; render(); toast(days ? `${days}일 · ${cells}칸을 채웠어요` : '채울 빈칸이 없어요');
+    });
+    return;
+  }
   if (el.dataset.act === 'suppOn') { mutateSettings(s => { s.supps = (s.supps || DEFAULT_SETTINGS.supps).map(x => x.id === el.dataset.v ? Object.assign({}, x, { off: !el.checked }) : x); }); return; }
   if (el.dataset.act === 'showPast') { mutateSettings(s => { s.showPast = el.checked; }); return; }
   if (el.dataset.act === 'keepAwake') { mutateSettings(s => { s.keepAwake = el.checked; }); el.checked ? wakeOn() : wakeOff(); return; }
